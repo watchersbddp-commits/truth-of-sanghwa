@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>진리의 게임</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Gowun Batang (warm serif) & Noto Sans KR (clean sans) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-base: #0b0d12;
+      --bg-surface: #12151d;
+      --border-subtle: rgba(255, 255, 255, 0.14);
+      --text-primary: #f3f1eb;
+      --text-muted: #9aa0ad;
+      --accent-warm: #e6c89c;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Noto Sans KR', sans-serif;
+      overflow: hidden;
+    }
+
+    .font-serif-kr {
+      font-family: 'Gowun Batang', serif;
+    }
+
+    /* Subtle atmospheric ambient glow */
+    .ambient-bg {
+      background:
+        radial-gradient(circle at 50% 35%, rgba(230, 200, 156, 0.06) 0%, rgba(11, 13, 18, 0) 55%),
+        radial-gradient(circle at 20% 80%, rgba(100, 120, 160, 0.05) 0%, rgba(11, 13, 18, 0) 45%),
+        var(--bg-base);
+    }
+
+    /* Screen transitions */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .screen.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Mobile preview frame mode when user toggles 모바일 */
+    body.mobile-mode #app-viewport {
+      max-width: 410px;
+      height: min(840px, 94vh);
+      margin: auto;
+      border-radius: 28px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+    }
+
+    #app-viewport {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: max-width 0.35s ease, height 0.35s ease, border-radius 0.35s ease;
+    }
+
+    /* Pulsing "클릭하여 시작" */
+    @keyframes softPulse {
+      0%, 100% { opacity: 0.3; transform: translateY(0); }
+      50% { opacity: 1; transform: translateY(-2px); }
+    }
+    .pulse-text {
+      animation: softPulse 2.4s ease-in-out infinite;
+    }
+
+    /* Shake animation for wrong code */
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .shake {
+      animation: shakeX 0.42s ease-in-out;
+    }
+
+    /* Sliding credits text from bottom completely off the top */
+    @keyframes slideBottomToTop {
+      0% {
+        transform: translate(-50%, 100vh);
+        opacity: 0;
+      }
+      3% {
+        opacity: 1;
+      }
+      97% {
+        opacity: 1;
+      }
+      100% {
+        transform: translate(-50%, -100%);
+        opacity: 0;
+      }
+    }
+
+    .greeting-runner {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: min(92%, 780px);
+      transform: translate(-50%, 100vh);
+      z-index: 60;
+      pointer-events: none;
+      text-align: center;
+      line-height: 1.95;
+      white-space: pre-line;
+      word-break: keep-all;
+      opacity: 0;
+    }
+
+    .greeting-runner.running {
+      animation: slideBottomToTop 104s linear forwards;
+    }
+
+    .greeting-runner.paused {
+      animation-play-state: paused;
+    }
+
+    /* 5s progress bar for "당신은 누구입니까?" */
+    @keyframes shrinkBar {
+      from { width: 100%; }
+      to { width: 0%; }
+    }
+    .countdown-bar {
+      animation: shrinkBar 5s linear forwards;
+    }
+
+    /* Memory squares */
+    .memory-box {
+      background-color: #000000;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.8), inset 0 0 18px rgba(255, 255, 255, 0.03);
+      transition: transform 0.28s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .memory-box.center-box {
+      border-color: rgba(230, 200, 156, 0.32);
+      box-shadow: 0 0 40px rgba(230, 200, 156, 0.09), 0 0 24px rgba(0, 0, 0, 0.85);
+    }
+
+    .memory-box.center-box:hover {
+      transform: scale(1.03);
+      border-color: rgba(230, 200, 156, 0.65);
+      box-shadow: 0 0 50px rgba(230, 200, 156, 0.18), 0 0 28px rgba(0, 0, 0, 0.9);
+    }
+
+    .memory-box.unlocked:hover {
+      transform: translateY(-3px) scale(1.04);
+      border-color: rgba(230, 200, 156, 0.55);
+      box-shadow: 0 0 28px rgba(230, 200, 156, 0.14);
+      cursor: pointer;
+    }
+
+    .lock-svg {
+      transition: opacity 0.9s ease, transform 0.9s ease;
+    }
+    .memory-box.unlocked .lock-svg {
+      opacity: 0;
+      transform: scale(0.5);
+      pointer-events: none;
+    }
+
+    /* Label fade on unlock */
+    .memory-label {
+      transition: opacity 0.8s ease, color 0.8s ease;
+    }
+  </style>
+</head>
+<body class="ambient-bg flex items-center justify-center">
+
+  <!-- Discreet top-right controls (PC/모바일 toggle) -->
+  <div class="fixed top-4 right-4 z-50 flex items-center gap-2">
+    <button
+      id="audio-upload-btn"
+      type="button"
+      title="직접 준비한 노래 파일(MP3 등)을 연결합니다"
+      class="px-3 py-1.5 rounded-full text-xs border border-white/15 bg-black/40 text-[#c8ccd6] hover:text-white hover:border-[#e6c89c]/50 backdrop-blur-md transition cursor-pointer"
+    >
+      🎵 노래 파일 연결
+    </button>
+    <input id="audio-file-input" type="file" accept="audio/*" class="hidden" />
+
+    <button
+      id="view-toggle-btn"
+      type="button"
+      class="px-3 py-1.5 rounded-full text-xs border border-white/15 bg-black/40 text-[#c8ccd6] hover:text-white hover:border-[#e6c89c]/50 backdrop-blur-md transition cursor-pointer"
+    >
+      모바일 화면
+    </button>
+  </div>
+
+  <!-- Optional tiny status toast for uploaded audio -->
+  <div id="toast-msg" class="fixed top-14 right-4 z-50 px-3.5 py-2 rounded-xl text-xs bg-[#171b26]/95 border border-[#e6c89c]/30 text-[#e6c89c] opacity-0 pointer-events-none transition-opacity duration-300"></div>
+
+  <!-- Main App Viewport -->
+  <div id="app-viewport">
+
+    <!-- SCREEN 1: Main Screen (메인화면) -->
+    <section id="screen-main" class="screen active cursor-pointer select-none" aria-label="진리의 게임 시작 화면">
+      <div class="flex flex-col items-center justify-center text-center gap-8">
+        <h1 class="font-serif-kr text-5xl sm:text-6xl md:text-7xl font-bold tracking-[0.14em] text-[#f3f1eb] drop-shadow-[0_0_24px_rgba(230,200,156,0.18)]">
+          진리의 게임
+        </h1>
+        <p class="pulse-text text-sm sm:text-base tracking-[0.28em] text-[#9aa0ad] font-light">
+          클릭하여 시작
+        </p>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: Verification Screen (당신은 상화쌤 입니까?) -->
+    <section id="screen-verify" class="screen select-none" aria-label="상화쌤 확인 화면">
+      <div class="flex flex-col items-center justify-center text-center gap-10 max-w-md w-full">
+        <h2 class="font-serif-kr text-2xl sm:text-3xl text-[#f3f1eb] tracking-wide">
+          당신은 상화쌤 입니까?
+        </h2>
+        <div class="flex items-center gap-6">
+          <button
+            id="btn-yes"
+            type="button"
+            class="px-8 py-3 rounded-2xl border border-[#e6c89c]/50 bg-[#e6c89c]/10 text-[#e6c89c] hover:bg-[#e6c89c]/25 transition font-medium tracking-widest cursor-pointer"
+          >
+            Yes
+          </button>
+          <button
+            id="btn-no"
+            type="button"
+            class="px-8 py-3 rounded-2xl border border-white/20 bg-white/5 text-[#c8ccd6] hover:bg-white/15 hover:text-white transition font-medium tracking-widest cursor-pointer"
+          >
+            No
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: "당신은 누구입니까?" (5초 후 복귀) -->
+    <section id="screen-who" class="screen select-none" aria-label="누구입니까 화면">
+      <div class="flex flex-col items-center justify-center text-center gap-6 max-w-md w-full">
+        <h2 class="font-serif-kr text-3xl sm:text-4xl text-[#f3f1eb] tracking-wide">
+          당신은 누구입니까?
+        </h2>
+        <div class="w-48 h-1 bg-white/10 rounded-full overflow-hidden">
+          <div id="who-countdown-bar" class="h-full bg-[#e6c89c]/70"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 4: Truth Code Input (진리의 코드 입력) -->
+    <section id="screen-code" class="screen" aria-label="진리의 코드 입력 화면">
+      <form id="code-form" class="flex flex-col items-center justify-center text-center gap-6 max-w-md w-full">
+        <div class="flex flex-col gap-2">
+          <h2 class="font-serif-kr text-xl sm:text-2xl text-[#f3f1eb]">
+            진리의 코드를 작성해주세요.
+          </h2>
+          <p class="text-sm text-[#9aa0ad]">
+            코드의 이름은 <span class="text-[#e6c89c]">진실과 거짓</span>입니다.
+          </p>
+        </div>
+        <div class="w-full max-w-xs flex flex-col gap-3">
+          <input
+            id="code-input"
+            type="text"
+            placeholder="코드를 입력하세요"
+            autocomplete="off"
+            class="w-full px-4 py-3 rounded-2xl bg-black/50 border border-white/20 text-center text-[#f3f1eb] placeholder-[#6e7482] focus:outline-none focus:border-[#e6c89c]/60 transition"
+          />
+          <button
+            type="submit"
+            class="w-full py-3 rounded-2xl border border-[#e6c89c]/50 bg-[#e6c89c]/15 text-[#e6c89c] hover:bg-[#e6c89c]/25 transition font-medium tracking-wider cursor-pointer"
+          >
+            확인
+          </button>
+        </div>
+        <p id="code-feedback" class="text-xs text-rose-400 opacity-0 transition-opacity duration-300">
+          코드가 올바르지 않습니다. 다시 입력해 주세요.
+        </p>
+      </form>
+    </section>
+
+    <!-- SCREEN 4.5: Memories Hub (모두의 추억 & 6개의 자물쇠 네모) -->
+    <section id="screen-hub" class="screen select-none" aria-label="모두의 추억 화면">
+      <div class="w-full max-w-4xl flex items-center justify-center gap-4 sm:gap-10 px-2">
+        <!-- Left 3 Memory Slots (서연, 시은, 아람) -->
+        <div class="flex flex-col gap-5 sm:gap-6 items-center">
+          <button type="button" class="memory-slot flex flex-col items-center gap-2 group" data-index="0" disabled>
+            <div class="memory-box w-20 h-20 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center relative">
+              <svg class="lock-svg w-7 h-7 text-[#9aa0ad]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <span class="memory-label text-xs sm:text-sm text-[#9aa0ad] font-serif-kr tracking-wide">???</span>
+          </button>
+
+          <button type="button" class="memory-slot flex flex-col items-center gap-2 group" data-index="1" disabled>
+            <div class="memory-box w-20 h-20 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center relative">
+              <svg class="lock-svg w-7 h-7 text-[#9aa0ad]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <span class="memory-label text-xs sm:text-sm text-[#9aa0ad] font-serif-kr tracking-wide">???</span>
+          </button>
+
+          <button type="button" class="memory-slot flex flex-col items-center gap-2 group" data-index="2" disabled>
+            <div class="memory-box w-20 h-20 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center relative">
+              <svg class="lock-svg w-7 h-7 text-[#9aa0ad]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <span class="memory-label text-xs sm:text-sm text-[#9aa0ad] font-serif-kr tracking-wide">???</span>
+          </button>
+        </div>
+
+        <!-- Center "모두의 추억." Box -->
+        <div class="flex flex-col items-center justify-center gap-4 mx-2 sm:mx-6">
+          <button id="center-memory-btn" type="button" class="flex flex-col items-center gap-3 group cursor-pointer focus:outline-none">
+            <div class="memory-box center-box w-28 h-28 sm:w-40 sm:h-40 rounded-3xl flex items-center justify-center">
+              <span id="center-hint" class="text-[11px] sm:text-xs text-[#e6c89c]/60 tracking-widest transition-opacity duration-500">CLICK</span>
+            </div>
+            <span class="font-serif-kr text-base sm:text-xl text-[#f3f1eb] tracking-widest group-hover:text-[#e6c89c] transition">
+              모두의 추억.
+            </span>
+          </button>
+        </div>
+
+        <!-- Right 3 Memory Slots (용비, 채윤, 하율) -->
+        <div class="flex flex-col gap-5 sm:gap-6 items-center">
+          <button type="button" class="memory-slot flex flex-col items-center gap-2 group" data-index="3" disabled>
+            <div class="memory-box w-20 h-20 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center relative">
+              <svg class="lock-svg w-7 h-7 text-[#9aa0ad]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <span class="memory-label text-xs sm:text-sm text-[#9aa0ad] font-serif-kr tracking-wide">???</span>
+          </button>
+
+          <button type="button" class="memory-slot flex flex-col items-center gap-2 group" data-index="4" disabled>
+            <div class="memory-box w-20 h-20 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center relative">
+              <svg class="lock-svg w-7 h-7 text-[#9aa0ad]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <span class="memory-label text-xs sm:text-sm text-[#9aa0ad] font-serif-kr tracking-wide">???</span>
+          </button>
+
+          <button type="button" class="memory-slot flex flex-col items-center gap-2 group" data-index="5" disabled>
+            <div class="memory-box w-20 h-20 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center relative">
+              <svg class="lock-svg w-7 h-7 text-[#9aa0ad]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <span class="memory-label text-xs sm:text-sm text-[#9aa0ad] font-serif-kr tracking-wide">???</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 5: Dedicated Full-Screen Greeting View -->
+    <section id="screen-greeting" class="screen select-none overflow-hidden bg-[#0b0d12] cursor-pointer" aria-label="안녕하세요 상화쌤 화면">
+      <div id="greeting-runner" class="greeting-runner font-serif-kr text-base sm:text-lg md:text-xl font-normal tracking-[0.03em] text-[#f3f1eb] drop-shadow-[0_0_24px_rgba(230,200,156,0.28)]">
+안녕하세요. 상화쌤.
+감사합니다. 이제 가시게 되었네요.
+헤어짐은 잠시 이별하는것이지 영원한 안녕은 아니라 하였죠.
+그 시간을 매꾸기 위해 추억들을 써놨어요.
+
+.....
+
+잘 봐주세요.
+
+2025-03-04 입학식. 상화쌤과의 첫만남. 
+처음부터 큰일 하실 것 같은 느낌.
+2025-04-01  1학년 영어 듣기 평가. 상화쌤과의 첫 영어 듣기 평가.
+점수가 낮을 것 같아 두근두근. 난 잘 나왔다.
+2025-05-01 현장 체험 학습. 상화쌤과의 첫 현장 체험 학습.
+솔직히 어디갔었는지 기억이 잘 안난다.
+2025-07-18 여름 방학식. 중학교에서의 첫 방학식.
+방학 숙제는 생각보다 적었다.
+2025-08-07 개학식. 방학끝.
+방학이 끝난건 슬프지만 상화쌤을 볼수 있으니 손해는 아니다.
+2025-09-02 1학년 영어 듣기 평가. 상화쌤과의 두번째 영어 듣기 평가다.
+저번처럼 난 점수 잘 나왔다. 상화쌤이 좋아하실려나...
+2025-09-22~23 1학년 인성자람체험. 이게 뭔지 잘 모르겠다.
+진짜 뭐했더라... 숨을 쉰 건 확실하다.
+2025-11-03~04 2학기 기말고사. 우리반의 첫 기말고사.
+다른 건 다 몰라도 난 영어는 높고 국어는 낮았다.
+2025-11-14 체육한마당. 열심히 뛰었다.
+상화쌤과 같은 팀이 아니었던게 아쉽다.
+2025-12-24 학예제. 풍선을 췄다.
+연습 할때 상화쌤이 동영상 찍은게 생각났다.
+2025-12-31 겨울 방학식,졸업식,종업식. 뭐가 많은 날이였다.
+세준이형과 영현이 형과의 중학교에서의 마지막 이였다. 다음 년도엔 상화쌤과 해어지게 될 것을 전혀 모르고 있었다.
+2026-03-03 개학식,입학식. 새로운 년도의 시작.
+새로운 년도가 되며 바보들이 올라왔다. 잘챙겨줘야지.
+2026-04-20~21 중간고사. 시험이 돌아온날.
+선생님들의 응원속에서 시험을 봤다. 국어점수는.. 묻지 마라.
+2026-04-29~05-01 수학여행. 수학여행이다.
+서울에 비행기 타고갔다. 아싸. 신이나다. 이걸 계획하신 선생님도 대단하시다.
+2026-05-06 문화예술체험. 일단 무언갈 했다.
+기억 안 나서 아무거나 적었다. 상화쌤 사랑합니다.
+2026-06-02 해양테마체험학습. 아쿠아리움 나이스.
+물고기를 봤다. 회가 먹고 싶어졌다.
+2026-06-30~07-01 기말고사. 기말고사다.
+기말고사 자식. 죽지도 않고 다시 돌아왔다. 그래도 영어 높았으니 된거다.
+2026-07-07 수상레포츠체험학습. 뭔가 이름이 이상한것 같지만 그렇게 적혀있으니 뭐 쩔수.
+떨어져 나갈뻔했다. 다행히 살았다. 3학년 형들의 다이빙을 찍는 상화쌤이 보였다.
+2026-07-16 여름 방학식. 두번째 여름방학.
+상화쌤은 착하시니깐 방학 숙제가 쉬울거라 믿었다.
+2026-07-29 개학식. 짧았던 방학의 개학식이다.
+양심상 방학이 너무 짧다. 하지만 상화쌤과 일찍 만났으니 된거 아닌가.
+2026-08-14 야구장 방문. 난생 첫 야구장.
+내 바보 친구와 상화쌤과 함께 야구장에 갔다. 상화쌤 덕에 야구장도 가보고, 좋은 추억이다.
+2026-10-01 상화쌤 생일(겸 캠프). 생일축하 합니다~.
+킹왕짱 상화쌤의 생일이다. 케이크 사는 계획을 사전에 알지 못해 돈을 모으는데 기여하지 못해 아쉽다. 생일축하드립니다.
+2026-10-02 덕문캠프. 2일차다.
+개운한 아침에 시리얼과 샌드위치. 이보다 행복하긴 어렵다.(상화쌤이 도와주신다면 이야기가 달라진다.)
+2026-10-26~27 기말고사. 이자식은 왜 계속 오는거야.
+앞으로 2번 남았다. 두번 더 확인 사살 해주자. 영어점수는 91점이다.
+2026-11-024 농구경기장 방문. 난생 첫 농구경기장.
+상화쌤과 담임쌤 덕분에 잊지 못할 추억이 생겼다. 솔찍히 러셀이 다 했는데 감독자식 땜에 졌다. 
+2026-12-09 학예제. 하율아 잘봤다.
+재밌었다.하지만 상화쌤과의 이별 시간이 찾아 오는게 슬픈사실이다.
+2026-12-17 덕문중의 졸업식. 울었다.
+상화쌤도 영상을 잘 만드시는듯 하다. 물론 담임쌤도 PPT를 잘 만드셨다.
+2026-12-18 졸업식. 마지막이다.
+상화쌤과의 마지막이다. 하지만 운명은 상화쌤을 다시 만나게 할것이다. 그리고 시간은 추억을 보관해 줄 것이고, 기억할것이다. 이 모든 추억을............
+
+
+......
+
+
+
+
+
+............
+
+
+
+
+
+
+
+
+안녕히 가세요.
+      </div>
+      <p class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] pointer-events-none text-xs tracking-wider text-[#9aa0ad]/75 font-light whitespace-nowrap">
+        클릭하여 멈춤. 다시 클릭하여 재생
+      </p>
+    </section>
+
+  </div>
+
+  <!-- Memory Letter Modal (read-only viewer) -->
+  <div id="letter-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-300">
+    <div class="w-full max-w-lg rounded-3xl bg-[#12151d] border border-[#e6c89c]/30 p-6 sm:p-8 shadow-2xl flex flex-col gap-5">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-title" class="font-serif-kr text-xl sm:text-2xl text-[#e6c89c] tracking-wide">추억</h3>
+        <button id="modal-close-btn" type="button" class="text-[#9aa0ad] hover:text-white text-xl leading-none px-2 py-1 cursor-pointer">✕</button>
+      </div>
+
+      <!-- Read-Only Body -->
+      <div id="modal-view-body" class="font-serif-kr text-[#e9e6de] leading-8 whitespace-pre-wrap text-base min-h-[160px] max-h-[50vh] overflow-y-auto pr-1"></div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+        <button id="modal-close-footer-btn" type="button" class="px-5 py-2 rounded-xl text-xs border border-[#e6c89c]/40 bg-[#e6c89c]/10 text-[#f3f1eb] hover:bg-[#e6c89c]/25 transition cursor-pointer">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // Exact memory labels in the requested order:
+      // Left column (top to bottom): 서연, 시은, 아람
+      // Right column (top to bottom): 용비, 채윤, 하율
+      const MEMORIES = [
+        {
+          label: '서연이의 추억',
+          letter: '상화쌤, 안녕하세요! 서연이입니다.\n선생님과 함께했던 소중한 시간들을 여기에 담아두었어요.'
+        },
+        {
+          label: '시은이의 추억',
+          letter: '상화쌤, 안녕하세요! 시은이입니다.\n언제나 따뜻하게 맞아주셔서 정말 감사했습니다.'
+        },
+        {
+          label: '아람이의 추억',
+          letter: '상화쌤, 안녕하세요! 아람이입니다.\n함께 웃고 떠들었던 순간들이 오래도록 기억에 남을 것 같아요.'
+        },
+        {
+          label: '용비의 추억',
+          letter: '안녕하세요. 용비입니다. 슬픈일보단 기쁜일들이 덕문중에서 많으셨길 바라고 언제나 저희를 잊지 않아주셨으면 합니다. 항상 응원할 것이고,앞으로도 그럴것이고, 행복하시길 바랍니다...... 안녕히 가세요. 감사했습니다. 나중에 다시 만나요.'
+        },
+        {
+          label: '채윤이의 추억',
+          letter: '상화쌤, 안녕하세요! 채윤이입니다.\n우리들의 작은 마음을 모아 이 편지를 전합니다.'
+        },
+        {
+          label: '하율이의 추억',
+          letter: '상화쌤, 안녕하세요! 하율이입니다.\n앞으로도 선생님의 모든 날을 진심으로 응원하겠습니다.'
+        }
+      ];
+
+      // DOM References
+      const screens = {
+        main: document.getElementById('screen-main'),
+        verify: document.getElementById('screen-verify'),
+        who: document.getElementById('screen-who'),
+        code: document.getElementById('screen-code'),
+        hub: document.getElementById('screen-hub'),
+        greeting: document.getElementById('screen-greeting')
+      };
+
+      const btnYes = document.getElementById('btn-yes');
+      const btnNo = document.getElementById('btn-no');
+      const whoBar = document.getElementById('who-countdown-bar');
+
+      const codeForm = document.getElementById('code-form');
+      const codeInput = document.getElementById('code-input');
+      const codeFeedback = document.getElementById('code-feedback');
+
+      const centerMemoryBtn = document.getElementById('center-memory-btn');
+      const centerHint = document.getElementById('center-hint');
+      const greetingRunner = document.getElementById('greeting-runner');
+      const memorySlots = Array.from(document.querySelectorAll('.memory-slot'));
+
+      const viewToggleBtn = document.getElementById('view-toggle-btn');
+      const audioUploadBtn = document.getElementById('audio-upload-btn');
+      const audioFileInput = document.getElementById('audio-file-input');
+      const toastMsg = document.getElementById('toast-msg');
+
+      // Modal elements
+      const letterModal = document.getElementById('letter-modal');
+      const modalTitle = document.getElementById('modal-title');
+      const modalViewBody = document.getElementById('modal-view-body');
+      const modalCloseBtn = document.getElementById('modal-close-btn');
+      const modalCloseFooterBtn = document.getElementById('modal-close-footer-btn');
+
+      // State
+      let whoTimer = null;
+      let isUnlocked = false;
+      let isGreetingPlaying = false;
+
+      // Audio state
+      let uploadedAudioEl = null;
+      let uploadedAudioUrl = null;
+      let audioCtx = null;
+      let synthLoopTimer = null;
+
+      function showToast(message) {
+        toastMsg.textContent = message;
+        toastMsg.style.opacity = '1';
+        setTimeout(() => {
+          toastMsg.style.opacity = '0';
+        }, 2800);
+      }
+
+      function showScreen(targetKey) {
+        Object.keys(screens).forEach((key) => {
+          screens[key].classList.toggle('active', key === targetKey);
+        });
+      }
+
+      // PC / Mobile preview toggle
+      viewToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isMobile = document.body.classList.toggle('mobile-mode');
+        viewToggleBtn.textContent = isMobile ? 'PC 화면' : '모바일 화면';
+      });
+
+      // Audio upload handler (discreet button in top-right)
+      audioUploadBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        audioFileInput.click();
+      });
+
+      audioFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (uploadedAudioUrl) URL.revokeObjectURL(uploadedAudioUrl);
+        uploadedAudioUrl = URL.createObjectURL(file);
+        uploadedAudioEl = new Audio(uploadedAudioUrl);
+        uploadedAudioEl.loop = true;
+        uploadedAudioEl.volume = 0.85;
+        showToast(`연결됨: ${file.name}`);
+      });
+
+      // Gentle synthesized piano/chime ambient melody using Web Audio API (fallback)
+      function startSynthMelody() {
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          if (synthLoopTimer) return; // Already playing
+
+          // Warm nostalgic progression in C major / A minor (frequencies in Hz)
+          const notes = [
+            261.63, 329.63, 392.00, 523.25, // Cmaj7 arpeggio
+            220.00, 261.63, 329.63, 440.00, // Am7
+            174.61, 220.00, 261.63, 349.23, // Fmaj7
+            196.00, 246.94, 293.66, 392.00  // G
+          ];
+          let step = 0;
+
+          const playNote = () => {
+            const freq = notes[step % notes.length];
+            step++;
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.exponentialRampToValueAtTime(0.18, now + 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 2.3);
+          };
+
+          playNote();
+          synthLoopTimer = setInterval(playNote, 720);
+        } catch (err) {
+          // Audio playback blocked or unavailable
+        }
+      }
+
+      function playMemoryMusic() {
+        if (uploadedAudioEl) {
+          uploadedAudioEl.play().catch(() => {
+            startSynthMelody();
+          });
+        } else {
+          startSynthMelody();
+        }
+      }
+
+      // 1. Main Screen -> Click anywhere -> Screen 2 (NO BGM)
+      screens.main.addEventListener('click', () => {
+        showScreen('verify');
+      });
+
+      // 2. Verification Screen -> Yes / No (NO BGM)
+      btnYes.addEventListener('click', () => {
+        showScreen('code');
+        setTimeout(() => {
+          codeInput.focus();
+        }, 450);
+      });
+
+      btnNo.addEventListener('click', () => {
+        showScreen('who');
+        // Restart 5s bar animation
+        whoBar.classList.remove('countdown-bar');
+        void whoBar.offsetWidth;
+        whoBar.classList.add('countdown-bar');
+
+        if (whoTimer) clearTimeout(whoTimer);
+        whoTimer = setTimeout(() => {
+          showScreen('main');
+        }, 5000);
+      });
+
+      // 3. Truth Code Screen -> "진실과 거짓"
+      codeForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const entered = codeInput.value.trim();
+        if (entered === '진실과 거짓') {
+          codeFeedback.style.opacity = '0';
+          showScreen('hub');
+        } else {
+          codeFeedback.style.opacity = '1';
+          codeInput.classList.remove('shake');
+          void codeInput.offsetWidth;
+          codeInput.classList.add('shake');
+        }
+      });
+
+      // 4. Center "모두의 추억." click -> Play music + dedicated screen with bottom-to-top greeting -> Unlock 6 squares
+      centerMemoryBtn.addEventListener('click', () => {
+        playMemoryMusic();
+
+        if (isGreetingPlaying) return;
+        isGreetingPlaying = true;
+        if (centerHint) centerHint.style.opacity = '0';
+
+        // Transition immediately to dedicated full-screen greeting view
+        showScreen('greeting');
+
+        // Trigger slide animation from bottom to top off-screen
+        greetingRunner.classList.remove('running', 'paused');
+        void greetingRunner.offsetWidth;
+        greetingRunner.classList.add('running');
+      });
+
+      // Toggle pause/resume on click during the greeting scroll
+      screens.greeting.addEventListener('click', () => {
+        if (!isGreetingPlaying) return;
+        greetingRunner.classList.toggle('paused');
+      });
+
+      greetingRunner.addEventListener('animationend', () => {
+        greetingRunner.classList.remove('running', 'paused');
+        isGreetingPlaying = false;
+
+        // Return to the main memories grid screen
+        showScreen('hub');
+
+        if (!isUnlocked) {
+          isUnlocked = true;
+          unlockAllMemories();
+        }
+      });
+
+      function unlockAllMemories() {
+        memorySlots.forEach((slot, idx) => {
+          const box = slot.querySelector('.memory-box');
+          const label = slot.querySelector('.memory-label');
+
+          // Slow, lingering staggered reveal
+          setTimeout(() => {
+            box.classList.add('unlocked');
+            slot.disabled = false;
+            label.style.opacity = '0';
+            setTimeout(() => {
+              label.textContent = MEMORIES[idx].label;
+              label.classList.remove('text-[#9aa0ad]');
+              label.classList.add('text-[#e6c89c]');
+              label.style.opacity = '1';
+            }, 500);
+          }, idx * 750);
+        });
+      }
+
+      // Open memory letter modal on click
+      memorySlots.forEach((slot) => {
+        slot.addEventListener('click', () => {
+          if (!isUnlocked) return;
+          const idx = Number(slot.getAttribute('data-index'));
+          const item = MEMORIES[idx];
+          modalTitle.textContent = item.label;
+          modalViewBody.textContent = item.letter;
+          letterModal.classList.remove('opacity-0', 'pointer-events-none');
+        });
+      });
+
+      function closeModal() {
+        letterModal.classList.add('opacity-0', 'pointer-events-none');
+      }
+
+      modalCloseBtn.addEventListener('click', closeModal);
+      modalCloseFooterBtn.addEventListener('click', closeModal);
+      letterModal.addEventListener('click', (e) => {
+        if (e.target === letterModal) closeModal();
+      });
+    })();
+  </script>
+</body>
+</html>

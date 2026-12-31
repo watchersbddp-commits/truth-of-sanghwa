@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>진리의 게임</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Gowun Batang (warm serif) & Noto Sans KR (clean sans) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-base: #0b0d12;
+      --bg-surface: #12151d;
+      --border-subtle: rgba(255, 255, 255, 0.14);
+      --text-primary: #f3f1eb;
+      --text-muted: #9aa0ad;
+      --accent-warm: #e6c89c;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Noto Sans KR', sans-serif;
+      overflow: hidden;
+    }
+
+    .font-serif-kr {
+      font-family: 'Gowun Batang', serif;
+    }
+
+    /* Subtle atmospheric ambient glow */
+    .ambient-bg {
+      background:
+        radial-gradient(circle at 50% 35%, rgba(230, 200, 156, 0.06) 0%, rgba(11, 13, 18, 0) 55%),
+        radial-gradient(circle at 20% 80%, rgba(100, 120, 160, 0.05) 0%, rgba(11, 13, 18, 0) 45%),
+        var(--bg-base);
+    }
+
+    /* Screen transitions */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .screen.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Mobile preview frame mode when user toggles 모바일 */
+    body.mobile-mode #app-viewport {
+      max-width: 410px;
+      height: min(840px, 94vh);
+      margin: auto;
+      border-radius: 28px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+    }
+
+    #app-viewport {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: max-width 0.35s ease, height 0.35s ease, border-radius 0.35s ease;
+    }
+
+    /* Pulsing "클릭하여 시작" */
+    @keyframes softPulse {
+      0%, 100% { opacity: 0.3; transform: translateY(0); }
+      50% { opacity: 1; transform: translateY(-2px); }
+    }
+    .pulse-text {
+      animation: softPulse 2.4s ease-in-out infinite;
+    }
+
+    /* Shake animation for wrong code */
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .shake {
+      animation: shakeX 0.42s ease-in-out;
+    }
+
+    /* Sliding credits text from bottom completely off the top */
+    @keyframes slideBottomToTop {
+      0% {
+        transform: translate(-50%, 100vh);
+        opacity: 0;
+      }
+      3% {
+        opacity: 1;
+      }
+      97% {
+        opacity: 1;
+      }
+      100% {
+        transform: translate(-50%, -100%);
+        opacity: 0;
+      }
+    }
+
+    .greeting-runner {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: min(92%, 780px);
+      transform: translate(-50%, 100vh);
+      z-index: 60;
+      pointer-events: none;
+      text-align: center;
+      line-height: 1.95;
+      white-space: pre-line;
+      word-break: keep-all;
+      opacity: 0;
+    }
+
+    .greeting-runner.running {
+      animation: slideBottomToTop 104s linear forwards;
+    }
+
+    .greeting-runner.paused {
+      animation-play-state: paused;
+    }
+
+    /* 5s progress bar for "당신은 누구입니까?" */
+    @keyframes shrinkBar {
+      from { width: 100%; }
+      to { width: 0%; }
+    }
+    .countdown-bar {
+      animation: shrinkBar 5s linear forwards;
+    }
+
+    /* Memory squares */
+    .memory-box {
+      background-color: #000000;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.8), inset 0 0 18px rgba(255, 255, 255, 0.03);
+      transition: transform 0.28s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .memory-box.center-box {
+      border-color: rgba(230, 200, 156, 0.32);
+      box-shadow: 0 0 40px rgba(230, 200, 156, 0.09), 0 0 24px rgba(0, 0, 0, 0.85);
+    }
+
+    .memory-box.center-box:hover {
+      transform: scale(1.03);
+      border-color: rgba(230, 200, 156, 0.65);
+      box-shadow: 0 0 50px rgba(230, 200, 156, 0.18), 0 0 28px rgba(0, 0, 0, 0.9);
+    }
+
+    .memory-box.unlocked:hover {
+      transform: translateY(-3px) scale(1.04);
+      border-color: rgba(230, 200, 156, 0.55);
+      box-shadow: 0 0 28px rgba(230, 200, 156, 0.14);
+      cursor: pointer;
+    }
+
+    .lock-svg {
+      transition: opacity 0.9s ease, transform 0.9s ease;
+    }
+    .memory-box.unlocked .lock-svg {
+      opacity: 0;
+      transform: scale(0.5);
+      pointer-events: none;
+    }
+
+    /* Label fade on unlock */
+    .memory-label {
+      transition: opacity 0.8s ease, color 0.8s ease;
+    }
+  </style>
+</head>
+<body class="ambient-bg flex items-center justify-center">
+
+  <!-- Discreet top-right controls (PC/모바일 toggle) -->
+  <div class="fixed top-4 right-4 z-50 flex items-center gap-2">
+    <button
+      id="audio-upload-btn"
+      type="button"
+      title="직접 준비한 노래 파일(MP3 등)을 연결합니다"
+      class="px-3 py-1.5 rounded-full text-xs border border-white/15 bg-black/40 text-[#c8ccd6] hover:text-white hover:border-[#e6c89c]/50 backdrop-blur-md transition cursor-pointer"
+    >
+      🎵 노래 파일 연결
+    </button>
+    <input id="audio-file-input" type="file" accept="audio/*" class="hidden" />
+
+    <button
+      id="view-toggle-btn"
+      type="button"
+      class="px-3 py-1.5 rounded-full text-xs border border-white/15 bg-black/40 text-[#c8ccd6] hover:text-white hover:border-[#e6c89c]/50 backdrop-blur-md transition cursor-pointer"
+    >
+      모바일 화면
+    </button>
+  </div>
+
+  <!-- Optional tiny status toast for uploaded audio -->
+  <div id="toast-msg" class="fixed top-14 right-4 z-50 px-3.5 py-2 rounded-xl text-xs bg-[#171b26]/95 border border-[#e6c89c]/30 text-[#e6c89c] opacity-0 pointer-events-none transition-opacity duration-300"></div>
+
+  <!-- Main App Viewport -->
+  <div id="app-viewport">
+
+    <!-- SCREEN 1: Main Screen (메인화면) -->
+    <section id="screen-main" class="screen active cursor-pointer select-none" aria-label="진리의 게임 시작 화면">
+      <div class="flex flex-col items-center justify-center text-center gap-8">
+        <h1 class="font-serif-kr text-5xl sm:text-6xl md:text-7xl font-bold tracking-[0.14em] text-[#f3f1eb] drop-shadow-[0_0_24px_rgba(230,200,156,0.18)]">
+          진리의 게임
+        </h1>
+        <p class="pulse-text text-sm sm:text-base tracking-[0.28em] text-[#9aa0ad] font-light">
+          클릭하여 시작
+        </p>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: Verification Screen (당신은 상화쌤 입니까?) -->
+    <section id="screen-verify" class="screen select-none" aria-label="상화쌤 확인 화면">
+      <div class="flex flex-col items-center justify-center text-center gap-10 max-w-md w-full">
+        <h2 class="font-serif-kr text-2xl sm:text-3xl text-[#f3f1eb] tracking-wide">
+          당신은 상화쌤 입니까?
+        </h2>
+        <div class="flex items-center gap-6">
+          <button
+            id="btn-yes"
+            type="button"
+            class="px-8 py-3 rounded-2xl border border-[#e6c89c]/50 bg-[#e6c89c]/10 text-[#e6c89c] hover:bg-[#e6c89c]/25 transition font-medium tracking-widest cursor-pointer"
+          >
+            Yes
+          </button>
+          <button
+            id="btn-no"
+            type="button"
+            class="px-8 py-3 rounded-2xl border border-white/20 bg-white/5 text-[#c8ccd6] hover:bg-white/15 hover:text-white transition font-medium tracking-widest cursor-pointer"
+          >
+            No
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: "당신은 누구입니까?" (5초 후 복귀) -->
+    <section id="screen-who" class="screen select-none" aria-label="누구입니까 화면">
+      <div class="flex flex-col items-center justify-center text-center gap-6 max-w-md w-full">
+        <h2 class="font-serif-kr text-3xl sm:text-4xl text-[#f3f1eb] tracking-wide">
+          당신은 누구입니까?
+        </h2>
+        <div class="w-48 h-1 bg-white/10 rounded-full overflow-hidden">
+          <div id="who-countdown-bar" class="h-full bg-[#e6c89c]/70"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 4: Truth Code Input (진리의 코드 입력) -->
+    <section id="screen-code" class="screen" aria-label="진리의 코드 입력 화면">
+      <div class="w-full max-w-md flex flex-col items-center justify-center text-center gap-6">
+        <p class="text-xs tracking-[0.2em] text-white/35 select-none pointer-events-none">
+          Corrupted Truth and the Lie All Deceived
+        </p>
+        <form id="code-form" class="flex flex-col items-center justify-center text-center gap-6 w-full">
+          <div class="flex flex-col gap-2">
+            <h2 class="font-serif-kr text-xl sm:text-2xl text-[#f3f1eb]">
+              진리의 코드를 작성해주세요.
+            </h2>
+            코드의 이름은 <span class="text-[#e6c89c]">진실과 거짓</span>입니다.
+          </p>
+        </div>
+        <div class="w-full max-w-xs flex flex-col gap-3">
+          <input
+            id="code-input"
+            type="text"
+            placeholder="코드를 입력하세요"
+            autocomplete="off"
+            class="w-full px-4 py-3 rounded-2xl bg-black/50 border border-white/20 text-center text-[#f3f1eb] placeholder-[#6e7482] focus:outline-none focus:border-[#e6c89c]/60 transition"
+          />
+          <button
+            type="submit"
+            class="w-full py-3 rounded-2xl border border-[#e6c89c]/50 bg-[#e6c89c]/15 text-[#e6c89c] hover:bg-[#e6c89c]/25 transition font-medium tracking-wider cursor-pointer"
+          >
+            확인
+          </button>
+        </div>
+        <p id="code-feedback" class="text-xs text-rose-400 opacity-0 transition-opacity duration-300">
+          코드가 올바르지 않습니다. 다시 입력해 주세요.
+        </p>
+      </form>
+    </section>
+
+    <!-- SCREEN 4.5: Memories Hub (모두의 추억 & 6개의 자물쇠 네모) -->
+    <section id="screen-hub" class="screen select-none" aria-label="모두의 추억 화면">
+      <div class="w-full max-w-4xl flex items-center justify-center gap-4 sm:gap-10 px-2">
+        <!-- Left 3 Memory Slots (서연, 시은, 아람) -->
+        <div class="flex flex-col gap-5 sm:gap-6 items-center">
+          <button type="button" class="memory-slot flex flex-col items-center gap-2 group" data-index="0" disabled>
+            <div class="memory-box w-20 h-20 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center relative">
+              <svg class="lock-svg w-7 h-7 text-[#9aa0ad]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <span class="memory-label text-xs sm:text-sm text-[#9aa0ad] font-serif-kr tracking-wide">???</span>
+          </button>
+
+          <button type="button" class="memory-slot flex flex-col items-center gap-2 group" data-index="1" disabled>
+            <div class="memory-box w-20 h-20 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center relative">
+              <svg class="lock-svg w-7 h-7 text-[#9aa0ad]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <span class="memory-label text-xs sm:text-sm text-[#9aa0ad] font-serif-kr tracking-wide">???</span>
+          </button>
+
+          <button type="button" class="memory-slot flex flex-col items-center gap-2 group" data-index="2" disabled>
+            <div class="memory-box w-20 h-20 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center relative">
+              <svg class="lock-svg w-7 h-7 text-[#9aa0ad]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <span class="memory-label text-xs sm:text-sm text-[#9aa0ad] font-serif-kr tracking-wide">???</span>
+          </button>
+        </div>
+
+        <!-- Center "모두의 추억." Box -->
+        <div class="flex flex-col items-center justify-center gap-4 mx-2 sm:mx-6">
+          <button id="center-memory-btn" type="button" class="flex flex-col items-center gap-3 group cursor-pointer focus:outline-none">
+            <div class="memory-box center-box w-28 h-28 sm:w-40 sm:h-40 rounded-3xl flex items-center justify-center">
+              <span id="center-hint" class="text-[11px] sm:text-xs text-[#e6c89c]/60 tracking-widest transition-opacity duration-500">CLICK</span>
+            </div>
+            <span class="font-serif-kr text-base sm:text-xl text-[#f3f1eb] tracking-widest group-hover:text-[#e6c89c] transition">
+              모두의 추억.
+            </span>
+          </button>
+        </div>
+
+        <!-- Right 3 Memory Slots (용비, 채윤, 하율) -->
+        <div class="flex flex-col gap-5 sm:gap-6 items-center">
+          <button type="button" class="memory-slot flex flex-col items-center gap-2 group" data-index="3" disabled>
+            <div class="memory-box w-20 h-20 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center relative">
+              <svg class="lock-svg w-7 h-7 text-[#9aa0ad]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <span class="memory-label text-xs sm:text-sm text-[#9aa0ad] font-serif-kr tracking-wide">???</span>
+          </button>
+
+          <button type="button" class="memory-slot flex flex-col items-center gap-2 group" data-index="4" disabled>
+            <div class="memory-box w-20 h-20 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center relative">
+              <svg class="lock-svg w-7 h-7 text-[#9aa0ad]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <span class="memory-label text-xs sm:text-sm text-[#9aa0ad] font-serif-kr tracking-wide">???</span>
+          </button>
+
+          <button type="button" class="memory-slot flex flex-col items-center gap-2 group" data-index="5" disabled>
+            <div class="memory-box w-20 h-20 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center relative">
+              <svg class="lock-svg w-7 h-7 text-[#9aa0ad]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <span class="memory-label text-xs sm:text-sm text-[#9aa0ad] font-serif-kr tracking-wide">???</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 5: Greeting Credits Screen (모두의 추억 인사말) -->
+    <section id="screen-greeting" class="screen select-none cursor-pointer" aria-label="모두의 추억 인사말 화면">
+      <button
+        id="greeting-skip-btn"
+        type="button"
+        class="fixed top-4 left-4 z-[70] px-2.5 py-1 rounded-md text-[11px] tracking-wider text-white/30 bg-white/[0.03] border border-white/10 hover:text-white/75 hover:bg-white/10 transition cursor-pointer"
+      >
+        skip
+      </button>
+
+      <div id="greeting-runner" class="greeting-runner font-serif-kr text-sm sm:text-base md:text-lg text-[#f3f1eb]">안녕하세요. 상화쌤.
+감사합니다. 이제 가시게 되었네요.
+헤어짐은 잠시 이별하는것이지 영원한 안녕은 아니라 하였죠.
+그 시간을 매꾸기 위해 추억들을 써놨어요.
+
+.....
+
+잘 봐주세요.
+
+2025-03-04 입학식. 상화쌤과의 첫만남.
+처음부터 큰일 하실 것 같은 느낌.
+2025-04-01  1학년 영어 듣기 평가. 상화쌤과의 첫 영어 듣기 평가.
+점수가 낮을 것 같아 두근두근. 난 잘 나왔다.
+2025-05-01 현장 체험 학습. 상화쌤과의 첫 현장 체험 학습.
+솔직히 어디갔었는지 기억이 잘 안난다.
+2025-07-18 여름 방학식. 중학교에서의 첫 방학식.
+방학 숙제는 생각보다 적었다.
+2025-08-07 개학식. 방학끝.
+방학이 끝난건 슬프지만 상화쌤을 볼수 있으니 손해는 아니다.
+2025-09-02 1학년 영어 듣기 평가. 상화쌤과의 두번째 영어 듣기 평가다.
+저번처럼 난 점수 잘 나왔다. 상화쌤이 좋아하실려나...
+2025-09-22~23 1학년 인성자람체험. 이게 뭔지 잘 모르겠다.
+진짜 뭐했더라... 숨을 쉰 건 확실하다.
+2025-11-03~04 2학기 기말고사. 우리반의 첫 기말고사.
+다른 건 다 몰라도 난 영어는 높고 국어는 낮았다.
+2025-11-14 체육한마당. 열심히 뛰었다.
+상화쌤과 같은 팀이 아니었던게 아쉽다.
+2025-12-24 학예제. 풍선을 췄다.
+연습 할때 상화쌤이 동영상 찍은게 생각났다.
+2025-12-31 겨울 방학식,졸업식,종업식. 뭐가 많은 날이였다.
+세준이형과 영현이 형과의 중학교에서의 마지막 이였다. 다음 년도엔 상화쌤과 해어지게 될 것을 전혀 모르고 있었다.
+2026-03-03 개학식,입학식. 새로운 년도의 시작.
+새로운 년도가 되며 바보들이 올라왔다. 잘챙겨줘야지.
+2026-04-20~21 중간고사. 시험이 돌아온날.
+선생님들의 응원속에서 시험을 봤다. 국어점수는.. 묻지 마라.
+2026-04-29~05-01 수학여행. 수학여행이다.
+서울에 비행기 타고갔다. 아싸. 신이나다. 이걸 계획하신 선생님도 대단하시다.
+2026-05-06 문화예술체험. 일단 무언갈 했다.
+기억 안 나서 아무거나 적었다. 상화쌤 사랑합니다.
+2026-06-02 해양테마체험학습. 아쿠아리움 나이스.
+물고기를 봤다. 회가 먹고 싶어졌다.
+2026-06-30~07-01 기말고사. 기말고사다.
+기말고사 자식. 죽지도 않고 다시 돌아왔다. 그래도 영어 높았으니 된거다.
+2026-07-07 수상레포츠체험학습. 뭔가 이름이 이상한것 같지만 그렇게 적혀있으니 뭐 쩔수.
+떨어져 나갈뻔했다. 다행히 살았다. 3학년 형들의 다이빙을 찍는 상화쌤이 보였다.
+2026-07-16 여름 방학식. 두번째 여름방학.
+상화쌤은 착하시니깐 방학 숙제가 쉬울거라 믿었다.
+2026-07-29 개학식. 짧았던 방학의 개학식이다.
+양심상 방학이 너무 짧다. 하지만 상화쌤과 일찍 만났으니 된거 아닌가.
+2026-08-14 야구장 방문. 난생 첫 야구장.
+내 바보 친구와 상화쌤과 함께 야구장에 갔다. 상화쌤 덕에 야구장도 가보고, 좋은 추억이다.
+2026-10-01 상화쌤 생일(겸 캠프). 생일축하 합니다~.
+킹왕짱 상화쌤의 생일이다. 케이크 사는 계획을 사전에 알지 못해 돈을 모으는데 기여하지 못해 아쉽다. 생일축하드립니다.
+2026-10-02 덕문캠프. 2일차다.
+개운한 아침에 시리얼과 샌드위치. 이보다 행복하긴 어렵다.(상화쌤이 도와주신다면 이야기가 달라진다.)
+2026-10-26~27 기말고사. 이자식은 왜 계속 오는거야.
+앞으로 2번 남았다. 두번 더 확인 사살 해주자. 영어점수는 91점이다.
+2026-11-024 농구경기장 방문. 난생 첫 농구경기장.
+상화쌤과 담임쌤 덕분에 잊지 못할 추억이 생겼다. 솔찍히 러셀이 다 했는데 감독자식 땜에 졌다.
+2026-12-09 학예제. 하율아 잘봤다.
+재밌었다.하지만 상화쌤과의 이별 시간이 찾아 오는게 슬픈사실이다.
+2026-12-17 덕문중의 졸업식. 울었다.
+상화쌤도 영상을 잘 만드시는듯 하다. 물론 담임쌤도 PPT를 잘 만드셨다.
+2026-12-18 졸업식. 마지막이다.
+상화쌤과의 마지막이다. 하지만 운명은 상화쌤을 다시 만나게 할것이다. 그리고 시간은 추억을 보관해 줄 것이고, 기억할것이다. 이 모든 추억을............
+
+
+......
+
+
+
+
+
+............
+
+
+
+
+
+
+
+
+안녕히 가세요.</div>
+
+      <p class="fixed bottom-4 left-1/2 -translate-x-1/2 text-[11px] text-white/40 tracking-wide pointer-events-none">
+        클릭하여 멈춤. 다시 클릭하여 재생
+      </p>
+    </section>
+  </div>
+
+  <!-- Hidden Easter Egg Fullscreen Container -->
+  <iframe id="easter-egg-frame" class="fixed inset-0 w-full h-full border-0 z-[200] hidden bg-black" allow="fullscreen; autoplay"></iframe>
+
+  <!-- Skip Confirmation Modal -->
+  <div id="skip-modal" class="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200">
+    <div class="w-full max-w-sm rounded-3xl bg-[#12151d] border border-[#e6c89c]/30 p-6 shadow-2xl flex flex-col items-center text-center gap-5">
+      <p id="skip-modal-text" class="font-serif-kr text-base sm:text-lg text-[#f3f1eb] leading-relaxed break-keep"></p>
+      <div id="skip-modal-buttons" class="flex items-center justify-center gap-3 w-full">
+        <button id="skip-yes-btn" type="button" class="px-6 py-2 rounded-xl text-sm border border-[#e6c89c]/50 bg-[#e6c89c]/15 text-[#e6c89c] hover:bg-[#e6c89c]/25 transition cursor-pointer">
+          Yes
+        </button>
+        <button id="skip-no-btn" type="button" class="px-6 py-2 rounded-xl text-sm border border-white/20 bg-white/5 text-[#c8ccd6] hover:bg-white/15 hover:text-white transition cursor-pointer">
+          No
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Memory Letter Modal (read-only viewer) -->
+  <div id="letter-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-300">
+    <div class="w-full max-w-lg rounded-3xl bg-[#12151d] border border-[#e6c89c]/30 p-6 sm:p-8 shadow-2xl flex flex-col gap-5">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-title" class="font-serif-kr text-xl sm:text-2xl text-[#e6c89c] tracking-wide">추억</h3>
+        <button id="modal-close-btn" type="button" class="text-[#9aa0ad] hover:text-white text-xl leading-none px-2 py-1 cursor-pointer">✕</button>
+      </div>
+
+      <!-- Read-Only Body -->
+      <div id="modal-view-body" class="font-serif-kr text-[#e9e6de] leading-8 whitespace-pre-wrap text-base min-h-[160px] max-h-[50vh] overflow-y-auto pr-1"></div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+        <button id="modal-close-footer-btn" type="button" class="px-5 py-2 rounded-xl text-xs border border-[#e6c89c]/40 bg-[#e6c89c]/10 text-[#f3f1eb] hover:bg-[#e6c89c]/25 transition cursor-pointer">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // Exact memory labels in the requested order:
+      // Left column (top to bottom): 서연, 시은, 아람
+      // Right column (top to bottom): 용비, 채윤, 하율
+      const MEMORIES = [
+        {
+          label: '서연이의 추억',
+          letter: '상화쌤, 안녕하세요! 서연이입니다.\n선생님과 함께했던 소중한 시간들을 여기에 담아두었어요.'
+        },
+        {
+          label: '시은이의 추억',
+          letter: '상화쌤, 안녕하세요! 시은이입니다.\n언제나 따뜻하게 맞아주셔서 정말 감사했습니다.'
+        },
+        {
+          label: '아람이의 추억',
+          letter: 'T.O사랑하는상화 선생님께\n상화쌤,안녕하세요. \n\n처음 선생님을 만났던 날이 엊그제 같은데 벌써 졸업을 하게 되었어요.\n\n그동안 저희를 위해 항상 애써주시고, 따뜻하게 가르쳐 주셔서 정말 감사합니다.\n\n때로는 부족하고 말썽도 부렸지만 늘 사랑으로 보살펴 주시고, 잘못했을 때는 바른길로 이끌어 주셔서 감사해요.\n\n선생님과 함께했던 소중한 추억들은 오래오래 잊지 못할 것 같아요.\n\n이제는 헤어져야 한다는 생각에 아쉽고 슬프지만, 선생님께 배운 것들을 마음에 간직하고 앞으로도 열심히 노력하겠습니다.\n\n선생님, 그동안 정말 감사했고 많이 사랑합니다.\n\n항상 건강하시고 행복한 일만 가득하시길 바랄게요.\n\n상화쌤, 잊지 않을게요. ❤️\n\n사랑과 감사의 마음을 담아 드립니다.'
+        },
+        {
+          label: '용비의 추억',
+          letter: '안녕하세요. 용비입니다. 슬픈일보단 기쁜일들이 덕문중에서 많으셨길 바라고 언제나 저희를 잊지 않아주셨으면 합니다. 항상 응원할 것이고,앞으로도 그럴것이고, 행복하시길 바랍니다...... 안녕히 가세요. 감사했습니다. 나중에 다시 만나요.'
+        },
+        {
+          label: '채윤이의 추억',
+          letter: '상화쌤, 안녕하세요! 채윤이입니다.\n우리들의 작은 마음을 모아 이 편지를 전합니다.'
+        },
+        {
+          label: '하율이의 추억',
+          letter: '상화쌤, 안녕하세요! 하율이입니다.\n앞으로도 선생님의 모든 날을 진심으로 응원하겠습니다.'
+        }
+      ];
+
+      // DOM References
+      const screens = {
+        main: document.getElementById('screen-main'),
+        verify: document.getElementById('screen-verify'),
+        who: document.getElementById('screen-who'),
+        code: document.getElementById('screen-code'),
+        hub: document.getElementById('screen-hub'),
+        greeting: document.getElementById('screen-greeting')
+      };
+
+      const btnYes = document.getElementById('btn-yes');
+      const btnNo = document.getElementById('btn-no');
+      const whoBar = document.getElementById('who-countdown-bar');
+
+      const codeForm = document.getElementById('code-form');
+      const codeInput = document.getElementById('code-input');
+      const codeFeedback = document.getElementById('code-feedback');
+      const easterEggFrame = document.getElementById('easter-egg-frame');
+      const centerMemoryBtn = document.getElementById('center-memory-btn');
+      const centerHint = document.getElementById('center-hint');
+      const greetingRunner = document.getElementById('greeting-runner');
+      const greetingSkipBtn = document.getElementById('greeting-skip-btn');
+      const memorySlots = Array.from(document.querySelectorAll('.memory-slot'));
+
+      // Skip modal elements
+      const skipModal = document.getElementById('skip-modal');
+      const skipModalText = document.getElementById('skip-modal-text');
+      const skipModalButtons = document.getElementById('skip-modal-buttons');
+      const skipYesBtn = document.getElementById('skip-yes-btn');
+      const skipNoBtn = document.getElementById('skip-no-btn');
+
+      const viewToggleBtn = document.getElementById('view-toggle-btn');
+      const audioUploadBtn = document.getElementById('audio-upload-btn');
+      const audioFileInput = document.getElementById('audio-file-input');
+      const toastMsg = document.getElementById('toast-msg');
+
+      // Modal elements
+      const letterModal = document.getElementById('letter-modal');
+      const modalTitle = document.getElementById('modal-title');
+      const modalViewBody = document.getElementById('modal-view-body');
+      const modalCloseBtn = document.getElementById('modal-close-btn');
+      const modalCloseFooterBtn = document.getElementById('modal-close-footer-btn');
+
+      // State
+      let whoTimer = null;
+      let isUnlocked = false;
+      let isGreetingPlaying = false;
+      let skipStep = 0;
+      let hasTriggeredCorruptedEgg = false;
+      let audioCtx = null;
+      let synthLoopTimer = null;
+      let uploadedAudioEl = null;
+      let uploadedAudioUrl = null;
+      let toastTimer = null;
+
+      function showToast(message) {
+        if (!toastMsg) return;
+        toastMsg.textContent = message;
+        toastMsg.classList.remove('opacity-0');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastMsg.classList.add('opacity-0');
+        }, 2600);
+      }
+
+      // 3. Truth Code Screen -> "진실과 거짓" / Hidden Easter Egg Code
+      codeForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const entered = codeInput.value.trim();
+        if (entered === '진실과 거짓') {
+          codeFeedback.textContent = '코드가 올바르지 않습니다. 다시 입력해 주세요.';
+          codeFeedback.style.opacity = '0';
+          showScreen('hub');
+        } else if (entered === 'Corrupted Truth and the Lie All Deceived') {
+          if (hasTriggeredCorruptedEgg) {
+            codeFeedback.textContent = 'No longer accessible.';
+            codeFeedback.style.opacity = '1';
+            codeInput.classList.remove('shake');
+            void codeInput.offsetWidth;
+            codeInput.classList.add('shake');
+            return;
+          }
+          hasTriggeredCorruptedEgg = true;
+          codeFeedback.style.opacity = '0';
+          codeInput.value = '';
+          launchCorruptedEgg();
+        } else {
+          codeFeedback.textContent = '코드가 올바르지 않습니다. 다시 입력해 주세요.';
+          codeFeedback.style.opacity = '1';
+          codeInput.classList.remove('shake');
+          void codeInput.offsetWidth;
+          codeInput.classList.add('shake');
+        }
+      });
+
+      window.addEventListener('message', (event) => {
+        if (event.data === 'easter-egg-done') {
+          easterEggFrame.classList.add('hidden');
+          easterEggFrame.srcdoc = '';
+          showScreen('main');
+        }
+      });
+
+      function launchCorruptedEgg() {
+        const eggHtml = `<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>System Error</title>
+    <script src="https://cdn.tailwindcss.com"><\/script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: #000000; font-family: 'Segoe UI', 'Malgun Gothic', 'Noto Sans KR', 'Inter', sans-serif; }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 25px rgba(220, 38, 38, 0.55), 0 0 60px rgba(220, 38, 38, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.25); transform: scale(1); }
+            50% { box-shadow: 0 0 40px rgba(239, 68, 68, 0.85), 0 0 90px rgba(220, 38, 38, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.35); transform: scale(1.03); }
+        }
+        .danger-btn { background: linear-gradient(180deg, #ef4444 0%, #b91c1c 60%, #7f1d1d 100%); border: 2px solid #f87171; animation: pulse-glow 2.2s infinite ease-in-out; transition: transform 0.1s ease, filter 0.1s ease; }
+        .danger-btn:hover { filter: brightness(1.12); }
+        .danger-btn:active { transform: scale(0.95) !important; filter: brightness(0.9); }
+        .error-popup { position: fixed; width: min(360px, 88vw); background-color: #f0f0f0; border: 1px solid #005a9e; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75); color: #111111; font-size: 13px; z-index: 20; border-radius: 4px; overflow: hidden; animation: popIn 0.08s ease-out; }
+        @keyframes popIn { from { transform: scale(0.92); opacity: 0.7; } to { transform: scale(1); opacity: 1; } }
+        .error-titlebar { background: linear-gradient(90deg, #0078d7 0%, #005a9e 100%); color: #ffffff; padding: 6px 10px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 500; }
+        .error-close-btn { width: 22px; height: 18px; display: flex; align-items: center; justify-content: center; font-size: 11px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); }
+        @keyframes screen-shake { 0% { transform: translate(0, 0); } 15% { transform: translate(-6px, 4px); } 30% { transform: translate(6px, -5px); } 45% { transform: translate(-4px, -6px); } 60% { transform: translate(7px, 3px); } 75% { transform: translate(-5px, 5px); } 90% { transform: translate(4px, -3px); } 100% { transform: translate(0, 0); } }
+        .glitch-active { animation: screen-shake 0.14s infinite; filter: contrast(1.4) saturate(1.8); }
+        .glitch-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 40; display: none; background: repeating-linear-gradient(0deg, rgba(255, 0, 0, 0.08), rgba(255, 0, 0, 0.08) 2px, transparent 2px, transparent 6px); mix-blend-mode: screen; }
+        .glitch-rgb { position: fixed; inset: 0; pointer-events: none; z-index: 41; display: none; background: linear-gradient(90deg, rgba(255,0,0,0.18), rgba(0,255,0,0.12), rgba(0,0,255,0.18)); }
+        #crash-terminal { position: fixed; inset: 0; padding: 16px; font-family: 'Consolas', 'Courier New', monospace; font-size: 13px; line-height: 1.45; color: #22c55e; background: #000000; overflow: hidden; white-space: pre-wrap; word-break: break-all; z-index: 10; opacity: 0; pointer-events: none; }
+        #bsod-screen { position: fixed; inset: 0; background-color: #0078d7; color: #ffffff; z-index: 100; display: none; cursor: none; flex-direction: column; justify-content: center; padding: 6vw 10vw; }
+        .bsod-sad { font-size: clamp(64px, 12vw, 145px); font-weight: 300; line-height: 1; margin-bottom: clamp(18px, 3vh, 36px); letter-spacing: -2px; }
+        .bsod-main-text { font-size: clamp(18px, 2.35vw, 32px); font-weight: 300; line-height: 1.42; max-width: 980px; margin-bottom: clamp(18px, 3vh, 34px); word-break: keep-all; }
+        .bsod-progress { font-size: clamp(18px, 2.35vw, 32px); font-weight: 300; margin-bottom: clamp(26px, 4.5vh, 52px); }
+        .bsod-footer { display: flex; flex-direction: row; align-items: flex-start; gap: clamp(16px, 2.5vw, 28px); max-width: 900px; }
+        .bsod-qr { width: clamp(84px, 9.5vw, 126px); height: clamp(84px, 9.5vw, 126px); flex-shrink: 0; background: #ffffff; padding: 6px; }
+        .bsod-info { font-size: clamp(12px, 1.15vw, 16px); font-weight: 300; line-height: 1.65; word-break: keep-all; }
+        .bsod-info p { margin: 0 0 10px 0; }
+        .bsod-info .stop-code { margin-top: 12px; }
+        @media (max-width: 640px) { #bsod-screen { padding: 8vw 7vw; justify-content: flex-start; padding-top: 14vh; } .bsod-footer { flex-direction: column; gap: 16px; } }
+        #reboot-screen { position: fixed; inset: 0; background-color: #000000; color: #ffffff; z-index: 150; display: none; flex-direction: column; align-items: center; justify-content: center; cursor: none; }
+        .win-spinner { position: relative; width: clamp(44px, 6vw, 60px); height: clamp(44px, 6vw, 60px); margin-bottom: 28px; }
+        .win-spinner .dot { position: absolute; width: 100%; height: 100%; opacity: 0; transform: rotate(225deg); animation: win-orbit 4.8s infinite; }
+        .win-spinner .dot::after { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: clamp(5px, 0.7vw, 7px); height: clamp(5px, 0.7vw, 7px); border-radius: 50%; background: #ffffff; }
+        .win-spinner .dot:nth-child(2) { animation-delay: 210ms; } .win-spinner .dot:nth-child(3) { animation-delay: 420ms; } .win-spinner .dot:nth-child(4) { animation-delay: 630ms; } .win-spinner .dot:nth-child(5) { animation-delay: 840ms; } .win-spinner .dot:nth-child(6) { animation-delay: 1050ms; }
+        @keyframes win-orbit { 0% { transform: rotate(225deg); opacity: 1; animation-timing-function: ease-out; } 7% { transform: rotate(345deg); animation-timing-function: linear; } 30% { transform: rotate(455deg); animation-timing-function: ease-in-out; } 39% { transform: rotate(690deg); animation-timing-function: linear; } 70% { transform: rotate(815deg); opacity: 1; animation-timing-function: ease-out; } 75% { transform: rotate(945deg); animation-timing-function: ease-out; } 76% { transform: rotate(945deg); opacity: 0; } 100% { transform: rotate(945deg); opacity: 0; } }
+        .reboot-text { font-size: clamp(16px, 2vw, 22px); font-weight: 300; letter-spacing: 0.4px; color: rgba(255, 255, 255, 0.92); }
+        #virus-alert-screen { position: fixed; inset: 0; background-color: #090000; z-index: 160; display: none; align-items: center; justify-content: center; overflow: hidden; }
+        @keyframes red-strobe { 0%, 100% { box-shadow: inset 0 0 80px rgba(220, 38, 38, 0.85), inset 0 0 220px rgba(127, 29, 29, 0.9); background-color: #160000; } 50% { box-shadow: inset 0 0 180px rgba(255, 0, 0, 0.95), inset 0 0 320px rgba(185, 28, 28, 0.95); background-color: #040000; } }
+        .virus-strobe-active { animation: red-strobe 0.36s infinite alternate ease-in-out; }
+        .virus-main-modal { position: relative; z-index: 165; width: min(460px, 90vw); background: rgba(18, 0, 0, 0.96); border: 2px solid #ef4444; box-shadow: 0 0 45px rgba(239, 68, 68, 0.65), inset 0 0 20px rgba(220, 38, 38, 0.35); color: #fee2e2; border-radius: 6px; overflow: hidden; animation: popIn 0.12s ease-out; }
+        .virus-mini-popup { position: fixed; width: min(300px, 82vw); background: rgba(25, 0, 0, 0.95); border: 1.5px solid #dc2626; box-shadow: 0 8px 28px rgba(220, 38, 38, 0.55); color: #fecaca; font-family: 'Consolas', 'Courier New', monospace; font-size: 12px; border-radius: 4px; z-index: 162; overflow: hidden; animation: popIn 0.08s ease-out; }
+        @keyframes warn-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+        .warn-blink { animation: warn-blink 0.45s infinite steps(2, start); }
+        #rip-container { position: fixed; inset: 0; z-index: 175; display: none; pointer-events: none; overflow: hidden; }
+        .rip-half { position: absolute; inset: 0; background: linear-gradient(135deg, #2a0000 0%, #0d0000 45%, #3f0000 100%); transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.9s ease; will-change: transform; }
+        .rip-half-left { clip-path: polygon(0% 0%, 51% 0%, 48% 6%, 53% 13%, 47% 20%, 52% 28%, 46% 36%, 53% 44%, 47% 52%, 52% 60%, 45% 68%, 51% 76%, 46% 84%, 52% 92%, 49% 100%, 0% 100%); box-shadow: inset -6px 0 18px rgba(255, 60, 60, 0.8); border-right: 2px solid #fca5a5; }
+        .rip-half-right { clip-path: polygon(51% 0%, 100% 0%, 100% 100%, 49% 100%, 52% 92%, 46% 84%, 51% 76%, 45% 68%, 52% 60%, 47% 52%, 53% 44%, 46% 36%, 52% 28%, 47% 20%, 53% 13%, 48% 6%); box-shadow: inset 6px 0 18px rgba(255, 60, 60, 0.8); border-left: 2px solid #fca5a5; }
+        .rip-torn .rip-half-left { transform: translateX(-56vw) translateY(3vh) rotate(-6.5deg); opacity: 0.9; }
+        .rip-torn .rip-half-right { transform: translateX(56vw) translateY(-2vh) rotate(6.5deg); opacity: 0.9; }
+        .rip-crack-flash { position: fixed; inset: 0; z-index: 176; pointer-events: none; display: none; background: #ffffff; opacity: 0; transition: opacity 0.12s ease; }
+        #abyss-screen { position: fixed; inset: 0; background-color: #000000; z-index: 170; display: none; overflow: hidden; align-items: center; justify-content: center; }
+        .debug-curtain { position: absolute; top: 0; bottom: 0; width: 52%; background: transparent; color: #ef4444; font-family: 'Consolas', 'Courier New', monospace; font-size: clamp(11px, 1.2vw, 14px); line-height: 1.42; overflow: hidden; white-space: pre; padding: 10px 8px; text-shadow: 0 0 8px rgba(239, 68, 68, 0.85), 0 0 2px rgba(255, 0, 0, 0.9); z-index: 172; transition: transform 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94); will-change: transform; }
+        .debug-curtain-left { left: 0; } .debug-curtain-right { right: 0; }
+        .curtains-spread .debug-curtain-left { transform: translateX(-44%); }
+        .curtains-spread .debug-curtain-right { transform: translateX(44%); }
+        .creature-wrapper { position: relative; z-index: 171; width: min(680px, 96vw); height: min(640px, 92vh); display: flex; align-items: flex-end; justify-content: center; transform: scale(0.68) translateY(16%); opacity: 0; transition: transform 3.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 1.1s ease; will-change: transform, opacity; }
+        .creature-wrapper.creature-emerge { opacity: 1; transform: scale(1.06) translateY(4%); }
+        .creature-wrapper.creature-lunge { transform: scale(1.38) translateY(0%); transition: transform 1.4s cubic-bezier(0.55, 0.055, 0.675, 0.19); }
+        @keyframes eye-pulse { 0%, 100% { filter: drop-shadow(0 0 6px #ff0000) drop-shadow(0 0 14px #dc2626); opacity: 0.95; } 50% { filter: drop-shadow(0 0 12px #ff0000) drop-shadow(0 0 26px #b91c1c); opacity: 1; } }
+        .creature-eyes { animation: eye-pulse 0.85s infinite ease-in-out; }
+        #force-shutdown-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 190; display: none; align-items: center; justify-content: center; backdrop-filter: blur(2px); }
+        .shutdown-window { width: min(440px, 90vw); background: #e5e7eb; color: #111827; border: 2px solid #374151; box-shadow: 0 20px 55px rgba(0, 0, 0, 0.9); border-radius: 4px; overflow: hidden; animation: popIn 0.1s ease-out; }
+        .shutdown-titlebar { background: linear-gradient(90deg, #1f2937 0%, #111827 100%); color: #f9fafb; padding: 8px 12px; font-family: 'Consolas', 'Malgun Gothic', monospace; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
+        .shutdown-bar-track { width: 100%; height: 20px; background: #d1d5db; border: 1px solid #6b7280; border-radius: 2px; overflow: hidden; }
+        .shutdown-bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #dc2626 0%, #991b1b 100%); transition: width 0.15s linear; }
+    </style>
+</head>
+<body>
+    <div id="start-screen" class="fixed inset-0 flex items-center justify-center bg-black z-30">
+        <button id="trigger-btn" type="button" class="danger-btn px-10 py-5 sm:px-14 sm:py-6 rounded-full text-white font-bold tracking-wider text-lg sm:text-2xl cursor-pointer focus:outline-none">
+            절대 누르지 마세요
+        </button>
+    </div>
+    <div id="crash-terminal"></div>
+    <div id="popup-container" class="fixed inset-0 pointer-events-none z-20"></div>
+    <div id="glitch-overlay" class="glitch-overlay"></div>
+    <div id="glitch-rgb" class="glitch-rgb"></div>
+    <div id="bsod-screen" role="alert" aria-live="assertive">
+        <div class="bsod-sad">:(</div>
+        <div class="bsod-main-text">PC에 문제가 발생하여 다시 시작해야 합니다. 일부 오류 정보를 수집하고 있으며, 그런 다음 자동으로 다시 시작합니다.</div>
+        <div class="bsod-progress"><span id="bsod-percent">0</span>% 완료</div>
+        <div class="bsod-footer">
+            <div class="bsod-qr" aria-hidden="true">
+                <svg viewBox="0 0 29 29" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+                    <rect width="29" height="29" fill="#ffffff"/>
+                    <rect x="1" y="1" width="7" height="7" fill="#0078d7"/><rect x="2" y="2" width="5" height="5" fill="#ffffff"/><rect x="3" y="3" width="3" height="3" fill="#0078d7"/>
+                    <rect x="21" y="1" width="7" height="7" fill="#0078d7"/><rect x="22" y="2" width="5" height="5" fill="#ffffff"/><rect x="23" y="3" width="3" height="3" fill="#0078d7"/>
+                    <rect x="1" y="21" width="7" height="7" fill="#0078d7"/><rect x="2" y="22" width="5" height="5" fill="#ffffff"/><rect x="3" y="23" width="3" height="3" fill="#0078d7"/>
+                    <path fill="#0078d7" d="M10 1h2v1h-2zm4 0h3v1h-3zm4 1h1v2h-1zm-8 1h1v3h-1zm3 1h2v1h-2zm3 1h2v2h-2zm-5 1h1v2h-1zm-1 2h4v1h-4zm5 0h2v1h-2zm3 0h1v2h-1zm-10 2h2v2h-2zm4 0h1v1h-1zm3 0h3v1h-3zm4 1h2v1h-2zm2 1h2v2h-2zm-12 0h1v2h-1zm3 1h2v1h-2zm4 0h1v2h-1zm-9 1h2v1h-2zm3 1h1v2h-1zm2 0h2v1h-2zm4 1h3v1h-3zm4 0h2v1h-2zm2 1h1v2h-1zm-14 0h2v2h-2zm4 1h2v1h-2zm3 0h2v2h-2zm3 1h1v2h-1zm2 0h2v1h-2zm-17 1h2v1h-2zm4 0h1v2h-1zm2 1h2v1h-2zm10 0h2v2h-2zm3 0h2v1h-2zm-10 1h3v1h-3zm4 1h2v2h-2zm3 0h1v1h-1zm2 1h2v2h-2zm-11 0h2v1h-2zm4 1h1v2h-1zm2 0h2v1h-2zm-12 1h1v2h-1zm3 0h3v1h-3zm4 1h2v1h-2zm4 0h2v2h-2zm3 1h2v1h-2zm-9 0h2v2h-2zm4 1h3v1h-3zm4 1h1v2h-1zm2 0h2v1h-2zm-13 0h2v2h-2zm4 1h2v1h-2zm3 0h1v2h-1zm2 1h3v1h-3zm4 0h1v1h-1z"/>
+                </svg>
+            </div>
+            <div class="bsod-info">
+                <p>이 문제와 가능한 수정 사항에 대한 자세한 내용은<br>https://www.windows.com/stopcode를 참조하세요.</p>
+                <p class="stop-code">지원 담당자에게 연락하는 경우 다음 정보를 제공하세요.<br>중지 코드: CRITICAL_PROCESS_DIED</p>
+            </div>
+        </div>
+    </div>
+    <div id="reboot-screen" aria-live="polite">
+        <div class="win-spinner" aria-hidden="true"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+        <div class="reboot-text" id="reboot-text">다시 시작하는 중...</div>
+    </div>
+    <div id="virus-alert-screen" aria-live="assertive">
+        <div id="virus-popups-container" class="fixed inset-0 pointer-events-none"></div>
+        <div class="virus-main-modal">
+            <div class="bg-red-700 px-4 py-2 flex items-center justify-between font-bold text-sm tracking-wide">
+                <span class="flex items-center gap-2"><span class="warn-blink">⚠</span>SECURITY BREACH :: CRITICAL</span>
+                <span class="text-xs font-mono">0xDEADBEEF</span>
+            </div>
+            <div class="p-6 text-center">
+                <div class="text-red-500 text-5xl mb-3 warn-blink">⚠</div>
+                <div class="text-2xl sm:text-3xl font-bold text-red-400 tracking-wider mb-2">바이러스가 접근중...</div>
+                <div class="text-xs sm:text-sm font-mono text-red-200/80 mb-4">[!] 커널 방어벽 붕괴 / 알 수 없는 개체가 시스템을 장악하고 있습니다.</div>
+                <div class="w-full h-2 bg-red-950 rounded-full overflow-hidden border border-red-800"><div id="virus-bar" class="h-full bg-red-500 transition-all duration-150" style="width: 12%"></div></div>
+            </div>
+        </div>
+    </div>
+    <div id="rip-container" aria-hidden="true">
+        <div class="rip-half rip-half-left flex items-center justify-center"><div class="text-red-500/40 font-mono text-3xl sm:text-5xl font-bold tracking-widest -translate-x-10">ERROR</div></div>
+        <div class="rip-half rip-half-right flex items-center justify-center"><div class="text-red-500/40 font-mono text-3xl sm:text-5xl font-bold tracking-widest translate-x-10">BREACH</div></div>
+    </div>
+    <div id="rip-crack-flash" class="rip-crack-flash"></div>
+    <div id="abyss-screen" aria-hidden="true">
+        <div id="creature-wrapper" class="creature-wrapper">
+            <svg viewBox="0 0 600 500" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <radialGradient id="abyss-glow" cx="50%" cy="38%" r="48%"><stop offset="0%" stop-color="#3a0000" stop-opacity="0.9"/><stop offset="55%" stop-color="#140000" stop-opacity="0.4"/><stop offset="100%" stop-color="#000000" stop-opacity="0"/></radialGradient>
+                    <linearGradient id="body-shade" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#050505"/><stop offset="80%" stop-color="#020202"/><stop offset="100%" stop-color="#000000" stop-opacity="0"/></linearGradient>
+                    <radialGradient id="red-eye-sphere" cx="38%" cy="38%" r="60%"><stop offset="0%" stop-color="#ff2b2b"/><stop offset="65%" stop-color="#e60000"/><stop offset="100%" stop-color="#7f0000"/></radialGradient>
+                    <linearGradient id="claw-edge" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#090909"/><stop offset="100%" stop-color="#4a0808"/></linearGradient>
+                </defs>
+                <circle cx="300" cy="215" r="245" fill="url(#abyss-glow)"/>
+                <path d="M242 212 Q272 204 300 206 Q328 204 358 212 L344 265 L326 365 L320 500 L280 500 L274 365 L256 265 Z" fill="url(#body-shade)" stroke="#1b0303" stroke-width="1.6"/>
+                <path d="M254 226 Q282 238 300 232 Q318 238 346 226" stroke="#2c0505" stroke-width="3" fill="none" opacity="0.7"/>
+                <path d="M266 268 Q300 280 334 268 M270 294 Q300 306 330 294 M274 320 Q300 332 326 320 M277 346 Q300 356 323 346" stroke="#220303" stroke-width="3.2" fill="none" opacity="0.7"/>
+                <path d="M300 208 L300 390" stroke="#180202" stroke-width="2.5" opacity="0.65"/>
+                <path d="M289 170 L311 170 L316 212 L284 212 Z" fill="#030303"/>
+                <path d="M293 176 L291 208 M307 176 L309 208" stroke="#260404" stroke-width="1.8" opacity="0.6"/>
+                <path d="M252 220 C210 235, 162 280, 118 242 C102 228, 92 232, 86 244" stroke="#030303" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M252 220 C210 235, 162 280, 118 242 C102 228, 92 232, 86 244" stroke="#2a0606" stroke-width="2.4" stroke-linecap="round" fill="none" opacity="0.6"/>
+                <g>
+                    <path d="M90 236 L18 192 L82 246 Z" fill="url(#claw-edge)" stroke="#0d0d0d" stroke-width="1.5"/>
+                    <path d="M88 242 L4 228 L82 254 Z" fill="url(#claw-edge)" stroke="#0d0d0d" stroke-width="1.5"/>
+                    <path d="M88 250 L8 268 L84 262 Z" fill="url(#claw-edge)" stroke="#0d0d0d" stroke-width="1.5"/>
+                    <path d="M90 258 L26 306 L88 269 Z" fill="url(#claw-edge)" stroke="#0d0d0d" stroke-width="1.5"/>
+                    <path d="M94 264 L54 328 L98 274 Z" fill="url(#claw-edge)" stroke="#0d0d0d" stroke-width="1.5"/>
+                </g>
+                <path d="M348 220 C390 235, 438 280, 482 242 C498 228, 508 232, 514 244" stroke="#030303" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M348 220 C390 235, 438 280, 482 242 C498 228, 508 232, 514 244" stroke="#2a0606" stroke-width="2.4" stroke-linecap="round" fill="none" opacity="0.6"/>
+                <g>
+                    <path d="M510 236 L582 192 L518 246 Z" fill="url(#claw-edge)" stroke="#0d0d0d" stroke-width="1.5"/>
+                    <path d="M512 242 L596 228 L518 254 Z" fill="url(#claw-edge)" stroke="#0d0d0d" stroke-width="1.5"/>
+                    <path d="M512 250 L592 268 L516 262 Z" fill="url(#claw-edge)" stroke="#0d0d0d" stroke-width="1.5"/>
+                    <path d="M510 258 L574 306 L512 269 Z" fill="url(#claw-edge)" stroke="#0d0d0d" stroke-width="1.5"/>
+                    <path d="M506 264 L546 328 L502 274 Z" fill="url(#claw-edge)" stroke="#0d0d0d" stroke-width="1.5"/>
+                </g>
+                <g>
+                    <path d="M262 112 L238 42 L278 100 Z" fill="#030303" stroke="#2c0404" stroke-width="1.8"/>
+                    <path d="M338 112 L362 42 L322 100 Z" fill="#030303" stroke="#2c0404" stroke-width="1.8"/>
+                    <path d="M248 104 L268 96 L284 103 L300 94 L316 103 L332 96 L352 104 L364 122 L357 138 L366 156 L356 172 L362 184 L338 188 L324 195 L312 186 L300 198 L288 186 L276 195 L262 188 L238 184 L244 172 L234 156 L243 138 L236 122 Z" fill="#020202" stroke="#300404" stroke-width="2"/>
+                    <g class="creature-eyes">
+                        <circle cx="282" cy="144" r="5" fill="url(#red-eye-sphere)"/>
+                        <circle cx="318" cy="144" r="5" fill="url(#red-eye-sphere)"/>
+                    </g>
+                </g>
+            </svg>
+        </div>
+        <div id="debug-left" class="debug-curtain debug-curtain-left"></div>
+        <div id="debug-right" class="debug-curtain debug-curtain-right"></div>
+    </div>
+    <div id="force-shutdown-overlay" role="alertdialog" aria-live="assertive">
+        <div class="shutdown-window">
+            <div class="shutdown-titlebar"><span>컴퓨터 강제 종료 프로그램</span><span class="text-xs text-red-400">FORCE_SHUTDOWN.EXE</span></div>
+            <div class="p-5">
+                <div class="text-sm font-bold text-red-700 mb-1">⚠ 치명적 위협 감지 — 긴급 강제 종료 실행 중</div>
+                <div id="shutdown-status-text" class="text-xs font-mono text-gray-700 mb-4">PID 0xDEAD (UNKNOWN_ENTITY) 프로세스를 강제로 종료하고 있습니다...</div>
+                <div class="shutdown-bar-track mb-2"><div id="shutdown-bar-fill" class="shutdown-bar-fill"></div></div>
+                <div class="text-[11px] font-mono text-gray-500 text-right"><span id="shutdown-percent">0</span>% 완료</div>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            const startScreen = document.getElementById('start-screen');
+            const triggerBtn = document.getElementById('trigger-btn');
+            const crashTerminal = document.getElementById('crash-terminal');
+            const popupContainer = document.getElementById('popup-container');
+            const glitchOverlay = document.getElementById('glitch-overlay');
+            const glitchRgb = document.getElementById('glitch-rgb');
+            const bsodScreen = document.getElementById('bsod-screen');
+            const bsodPercent = document.getElementById('bsod-percent');
+            const rebootScreen = document.getElementById('reboot-screen');
+            const rebootText = document.getElementById('reboot-text');
+            const virusAlertScreen = document.getElementById('virus-alert-screen');
+            const virusPopupsContainer = document.getElementById('virus-popups-container');
+            const virusBar = document.getElementById('virus-bar');
+            const ripContainer = document.getElementById('rip-container');
+            const ripCrackFlash = document.getElementById('rip-crack-flash');
+            const abyssScreen = document.getElementById('abyss-screen');
+            const debugLeft = document.getElementById('debug-left');
+            const debugRight = document.getElementById('debug-right');
+            const creatureWrapper = document.getElementById('creature-wrapper');
+            const forceShutdownOverlay = document.getElementById('force-shutdown-overlay');
+            const shutdownBarFill = document.getElementById('shutdown-bar-fill');
+            const shutdownPercent = document.getElementById('shutdown-percent');
+            const shutdownStatusText = document.getElementById('shutdown-status-text');
+
+            let audioCtx = null, isRunning = false, isBsodActive = false;
+            let activeTimeouts = [], activeIntervals = [], errorAudioNodes = [], horrorAudioNodes = [];
+            let errorMasterGain = null, tapTimes = [];
+
+            const errorPresets = [
+                { title: 'FATAL ERROR: 0x000000EF', code: 'CRITICAL_PROCESS_DIED', msg: '중요한 시스템 프로세스(csrss.exe)가 예기치 않게 종료되었습니다. 운영 체제를 계속 실행할 수 없습니다.' },
+                { title: '메모리 덤프 실패', code: '0xC000021A', msg: '0x7ff8a2c40000의 명령이 0x0000000000000000의 메모리를 참조했습니다. 메모리는 read될 수 없습니다.' },
+                { title: 'kernel32.dll 손상됨', code: 'STATUS_INVALID_IMAGE_HASH', msg: 'Windows에서 kernel32.dll 파일의 디지털 서명을 확인할 수 없습니다. 시스템 파일이 손상되었거나 변조되었습니다.' },
+                { title: '시스템 리소스 고갈', code: 'ERROR_NOT_ENOUGH_MEMORY', msg: '이 작업을 완료하기 위한 가상 메모리 및 커널 풀 리소스가 부족합니다.' },
+                { title: 'svchost.exe - 시스템 오류', code: '0xC0000005', msg: '예외 알 수 없는 소프트웨어 예외(0xc0000005)가 0x00007FF9B12E 위치의 응용 프로그램에서 발생했습니다.' },
+                { title: 'NTFS_FILE_SYSTEM', code: '0x00000024', msg: '시스템 파티션(C:\\\\)의 MFT(마스터 파일 테이블)를 읽는 동안 복구할 수 없는 I/O 오류가 발생했습니다.' },
+                { title: 'ntdll.dll - 치명적 오류', code: 'STACK_BUFFER_OVERRUN', msg: '커널 스택 손상이 감지되어 보안 보호 메커니즘에 의해 모든 스레드가 강제 중단됩니다.' },
+                { title: 'HAL_INITIALIZATION_FAILED', code: '0x0000005C', msg: '하드웨어 추상화 계층(HAL)과의 동기화가 손실되었습니다. CPU 코어 응답 없음.' }
+            ];
+            const terminalLines = [
+                '[ERR] 0x000000EF CRITICAL_PROCESS_DIED detected on PID 4 (System)',
+                '[CRIT] kernel32.dll checksum mismatch: expected 0x9F82A1, got 0x000000',
+                '[WARN] Page fault in nonpaged area at address 0xFFFFF80241C00018',
+                '[ERR] Attempting emergency memory dump to C:\\\\Windows\\\\MEMORY.DMP...',
+                '[FAIL] Memory dump aborted: I/O error 0xC000021A',
+                '[CRIT] wininit.exe terminated unexpectedly (exit code 0xC0000005)',
+                '[ERR] Interrupt storm detected on IRQ 16 (PCIe Root Port)',
+                '[FAIL] HalReturnToFirmware failed. System halted.',
+                '[CRIT] DUMP_STATUS: 0xC000009A (INSUFFICIENT_RESOURCES)',
+                '[ERR] NTFS: $MFT bitmap corrupted on \\\\Device\\\\HarddiskVolume3',
+                '[CRIT] Broadcasting NMI to all logical processors...',
+                '[SYS] Initiating STOP code sequence -> 0x000000EF'
+            ];
+            function safeSetTimeout(fn, delay) { const id = setTimeout(fn, delay); activeTimeouts.push(id); return id; }
+            function safeSetInterval(fn, interval) { const id = setInterval(fn, interval); activeIntervals.push(id); return id; }
+            function clearAllTimers() { activeTimeouts.forEach(clearTimeout); activeIntervals.forEach(clearInterval); activeTimeouts = []; activeIntervals = []; }
+            function initAudio() {
+                try {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC && !audioCtx) audioCtx = new AC();
+                    if (audioCtx && !errorMasterGain) { errorMasterGain = audioCtx.createGain(); errorMasterGain.gain.setValueAtTime(1, audioCtx.currentTime); errorMasterGain.connect(audioCtx.destination); }
+                    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+                } catch (e) {}
+            }
+            function trackErrorNode(node) { errorAudioNodes.push(node); node.onended = () => { errorAudioNodes = errorAudioNodes.filter((n) => n !== node); }; }
+            function stopAllErrorSounds() {
+                clearAllTimers();
+                if (errorMasterGain && audioCtx) { try { errorMasterGain.gain.cancelScheduledValues(audioCtx.currentTime); errorMasterGain.gain.setValueAtTime(0, audioCtx.currentTime); } catch (e) {} }
+                errorAudioNodes.forEach((node) => { try { if (typeof node.stop === 'function') node.stop(); } catch (e) {} try { node.disconnect(); } catch (e) {} });
+                errorAudioNodes = [];
+            }
+            function resetErrorMasterGain() { if (errorMasterGain && audioCtx) { try { errorMasterGain.gain.cancelScheduledValues(audioCtx.currentTime); errorMasterGain.gain.setValueAtTime(1, audioCtx.currentTime); } catch (e) {} } }
+            function trackHorrorNode(node) { horrorAudioNodes.push(node); node.onended = () => { horrorAudioNodes = horrorAudioNodes.filter((n) => n !== node); }; }
+            function stopAllHorrorSounds() { horrorAudioNodes.forEach((node) => { try { if (typeof node.stop === 'function') node.stop(); } catch (e) {} try { node.disconnect(); } catch (e) {} }); horrorAudioNodes = []; }
+            function playClickWarningSound() { if (!audioCtx) return; try { const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain(); osc.type = 'sawtooth'; osc.frequency.setValueAtTime(110, now); osc.frequency.exponentialRampToValueAtTime(42, now + 0.32); gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35); osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.36); } catch (e) {} }
+            function playErrorSound(p = 1) { if (!audioCtx || !errorMasterGain || isBsodActive) return; try { const now = audioCtx.currentTime, o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g = audioCtx.createGain(); o1.type = 'triangle'; o2.type = 'sine'; o1.frequency.setValueAtTime(440 * p, now); o1.frequency.exponentialRampToValueAtTime(220 * p, now + 0.16); o2.frequency.setValueAtTime(311 * p, now); o2.frequency.exponentialRampToValueAtTime(185 * p, now + 0.18); g.gain.setValueAtTime(0.09, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.19); o1.connect(g); o2.connect(g); g.connect(errorMasterGain); trackErrorNode(o1); trackErrorNode(o2); o1.start(now); o2.start(now); o1.stop(now + 0.2); o2.stop(now + 0.2); } catch (e) {} }
+            function playGlitchNoise() { if (!audioCtx || !errorMasterGain || isBsodActive) return; try { const bs = Math.floor(audioCtx.sampleRate * 0.07), buf = audioCtx.createBuffer(1, bs, audioCtx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < bs; i++) d[i] = (Math.random() * 2 - 1) * 0.35; const n = audioCtx.createBufferSource(); n.buffer = buf; const f = audioCtx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 600 + Math.random() * 2000; const g = audioCtx.createGain(); const now = audioCtx.currentTime; g.gain.setValueAtTime(0.11, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.07); n.connect(f); f.connect(g); g.connect(errorMasterGain); trackErrorNode(n); n.start(now); } catch (e) {} }
+            function playCrashShutdownSound() { if (!audioCtx) return; try { const now = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'square'; o.frequency.setValueAtTime(160, now); o.frequency.exponentialRampToValueAtTime(32, now + 0.38); g.gain.setValueAtTime(0.14, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.42); o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + 0.45); } catch (e) {} }
+            function playStall99Beep() { if (!audioCtx) return; try { const now = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(280, now); o.frequency.setValueAtTime(140, now + 0.12); g.gain.setValueAtTime(0.06, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.35); o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + 0.36); } catch (e) {} }
+            function playRebootBeep() { if (!audioCtx) return; try { const now = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(1040, now); g.gain.setValueAtTime(0.07, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18); o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + 0.2); } catch (e) {} }
+            function playVirusSiren() { if (!audioCtx) return; try { const now = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(620, now); for (let i = 0; i < 6; i++) { o.frequency.linearRampToValueAtTime(980, now + i * 0.48 + 0.24); o.frequency.linearRampToValueAtTime(520, now + i * 0.48 + 0.48); } g.gain.setValueAtTime(0.08, now); g.gain.setValueAtTime(0.08, now + 2.6); g.gain.exponentialRampToValueAtTime(0.001, now + 2.95); o.connect(g); g.connect(audioCtx.destination); trackHorrorNode(o); o.start(now); o.stop(now + 3.0); } catch (e) {} }
+            function playScreenRipSound() { if (!audioCtx) return; try { const now = audioCtx.currentTime, dur = 0.85, bs = Math.floor(audioCtx.sampleRate * dur), buf = audioCtx.createBuffer(1, bs, audioCtx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < bs; i++) { const env = Math.pow(1 - i / bs, 1.3); d[i] = (Math.random() * 2 - 1) * env * (Math.random() > 0.2 ? 0.9 : 0.2); } const n = audioCtx.createBufferSource(); n.buffer = buf; const f = audioCtx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(2200, now); f.frequency.exponentialRampToValueAtTime(340, now + dur); f.Q.value = 1.2; const g = audioCtx.createGain(); g.gain.setValueAtTime(0.28, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur); n.connect(f); f.connect(g); g.connect(audioCtx.destination); trackHorrorNode(n); n.start(now); } catch (e) {} }
+            function playCreatureDrone() { if (!audioCtx) return; try { const now = audioCtx.currentTime, o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g = audioCtx.createGain(); o1.type = 'sawtooth'; o2.type = 'sine'; o1.frequency.setValueAtTime(48, now); o1.frequency.linearRampToValueAtTime(38, now + 4.5); o2.frequency.setValueAtTime(51, now); o2.frequency.linearRampToValueAtTime(41, now + 4.5); const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 190; g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(0.16, now + 0.9); g.gain.setValueAtTime(0.16, now + 3.8); g.gain.exponentialRampToValueAtTime(0.001, now + 4.8); o1.connect(f); o2.connect(f); f.connect(g); g.connect(audioCtx.destination); trackHorrorNode(o1); trackHorrorNode(o2); o1.start(now); o2.start(now); o1.stop(now + 4.9); o2.stop(now + 4.9); } catch (e) {} }
+            function playPowerDownSweep() { if (!audioCtx) return; try { const now = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(420, now); o.frequency.exponentialRampToValueAtTime(28, now + 1.15); g.gain.setValueAtTime(0.14, now); g.gain.exponentialRampToValueAtTime(0.001, now + 1.2); o.connect(g); g.connect(audioCtx.destination); trackHorrorNode(o); o.start(now); o.stop(now + 1.25); } catch (e) {} }
+            function requestFullscreenSafe() { try { const el = document.documentElement; if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen(); } catch (e) {} }
+            function exitFullscreenSafe() { try { if (document.fullscreenElement || document.webkitFullscreenElement) { if (document.exitFullscreen) document.exitFullscreen().catch(() => {}); else if (document.webkitExitFullscreen) document.webkitExitFullscreen(); } } catch (e) {} }
+            function spawnErrorPopup() {
+                if (isBsodActive) return;
+                const p = errorPresets[Math.floor(Math.random() * errorPresets.length)];
+                const el = document.createElement('div');
+                el.className = 'error-popup';
+                el.style.left = Math.floor(Math.random() * Math.max(20, window.innerWidth - Math.min(360, window.innerWidth * 0.88) - 10)) + 'px';
+                el.style.top = Math.floor(Math.random() * Math.max(20, window.innerHeight - 160)) + 'px';
+                el.innerHTML = '<div class="error-titlebar"><span>' + p.title + '</span><span class="error-close-btn">✕</span></div><div class="p-4 flex items-start gap-3 bg-[#f0f0f0]"><div class="shrink-0 mt-0.5"><svg width="28" height="28" viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="13" fill="#DC2626" stroke="#991B1B" stroke-width="1"/><path d="M9.5 9.5L18.5 18.5M18.5 9.5L9.5 18.5" stroke="white" stroke-width="2.6" stroke-linecap="round"/></svg></div><div class="leading-snug text-[12.5px] text-gray-900"><div class="font-semibold text-red-700 mb-1">' + p.code + '</div><div>' + p.msg + '</div></div></div><div class="px-4 py-2 bg-[#e5e5e5] flex justify-end border-t border-gray-300"><span class="px-4 py-1 text-[12px] bg-[#e1e1e1] border border-gray-500 rounded-[2px]">확인</span></div>';
+                popupContainer.appendChild(el);
+                playErrorSound(0.9 + Math.random() * 0.35);
+            }
+            function startCrashSequence() {
+                if (isRunning) return;
+                isRunning = true; isBsodActive = false;
+                initAudio(); resetErrorMasterGain(); playClickWarningSound(); requestFullscreenSafe();
+                startScreen.style.display = 'none'; crashTerminal.style.opacity = '1'; crashTerminal.textContent = '';
+                let lineIdx = 0;
+                safeSetInterval(() => { crashTerminal.textContent += '[' + (performance.now() / 1000).toFixed(4) + '] ' + terminalLines[lineIdx % terminalLines.length] + '\\n'; crashTerminal.scrollTop = crashTerminal.scrollHeight; lineIdx++; }, 90);
+                [120,480,760,980,1160,1300,1420,1520,1610,1690,1760,1820,1880,1940,2000,2050,2100,2145,2190,2235,2280,2320].forEach(d => safeSetTimeout(spawnErrorPopup, d));
+                safeSetTimeout(() => { document.body.classList.add('glitch-active'); glitchOverlay.style.display = 'block'; safeSetInterval(() => { glitchRgb.style.display = glitchRgb.style.display === 'block' ? 'none' : 'block'; playGlitchNoise(); }, 95); }, 1450);
+                safeSetTimeout(() => { isBsodActive = true; stopAllErrorSounds(); playCrashShutdownSound(); showBSOD(); }, 2800);
+            }
+            function showBSOD() {
+                isBsodActive = true; stopAllErrorSounds(); document.body.classList.remove('glitch-active'); glitchOverlay.style.display = 'none'; glitchRgb.style.display = 'none'; crashTerminal.style.opacity = '0'; popupContainer.innerHTML = '';
+                bsodScreen.style.display = 'flex'; rebootScreen.style.display = 'none'; let progress = 0; bsodPercent.textContent = '0';
+                function step() {
+                    if (progress >= 99) { bsodPercent.textContent = '99'; playStall99Beep(); safeSetTimeout(startRebootSequence, 2800); return; }
+                    progress += Math.min(99 - progress, Math.floor(Math.random() * 14) + 5);
+                    bsodPercent.textContent = String(progress);
+                    safeSetTimeout(step, (progress >= 80 && progress < 99) ? 620 + Math.random() * 750 : 240 + Math.random() * 480);
+                }
+                safeSetTimeout(step, 550);
+            }
+            function startRebootSequence() {
+                bsodScreen.style.display = 'none';
+                safeSetTimeout(() => { playRebootBeep(); rebootText.textContent = '다시 시작하는 중...'; rebootScreen.style.display = 'flex'; safeSetTimeout(() => { rebootText.textContent = '시스템을 복구하는 중...'; }, 1900); safeSetTimeout(startVirusAlertPhase, 3600); }, 450);
+            }
+            function startVirusAlertPhase() {
+                rebootScreen.style.display = 'none'; virusPopupsContainer.innerHTML = ''; virusBar.style.width = '12%'; virusAlertScreen.style.display = 'flex'; virusAlertScreen.classList.add('virus-strobe-active'); playVirusSiren();
+                const alerts = ['FATAL BREACH DETECTED','UNKNOWN ENTITY ACCESSING KERNEL','DEFENSE DISABLED','FIREWALL DESTROYED :: 0x00','ROOT ACCESS COMPROMISED','EMERGENCY OVERRIDE FAILED'];
+                let c = 0;
+                const iv = safeSetInterval(() => {
+                    if (c >= 10) { clearInterval(iv); return; }
+                    const d = document.createElement('div'); d.className = 'virus-mini-popup';
+                    d.style.left = Math.floor(Math.random() * Math.max(10, window.innerWidth - 310)) + 'px';
+                    d.style.top = Math.floor(Math.random() * Math.max(10, window.innerHeight - 100)) + 'px';
+                    d.innerHTML = '<div class="bg-red-800 px-2 py-1 font-bold text-[11px] flex justify-between"><span>⚠ ALERT</span><span>ERR_' + (c + 1) + '</span></div><div class="p-2.5 text-red-300 font-semibold">' + alerts[c % alerts.length] + '</div>';
+                    virusPopupsContainer.appendChild(d); virusBar.style.width = Math.min(100, 12 + c * 10) + '%'; c++;
+                }, 240);
+                safeSetTimeout(startScreenRipPhase, 2650);
+            }
+            function startScreenRipPhase() {
+                virusAlertScreen.classList.remove('virus-strobe-active'); virusAlertScreen.style.display = 'none'; stopAllHorrorSounds(); startAbyssPhase();
+                ripContainer.classList.remove('rip-torn'); ripContainer.style.display = 'block'; ripCrackFlash.style.display = 'block'; ripCrackFlash.style.opacity = '0.9'; playScreenRipSound();
+                safeSetTimeout(() => { ripCrackFlash.style.opacity = '0'; }, 90);
+                safeSetTimeout(() => { ripCrackFlash.style.display = 'none'; ripContainer.classList.add('rip-torn'); }, 130);
+                safeSetTimeout(() => { ripContainer.style.display = 'none'; }, 1250);
+            }
+            function startAbyssPhase() {
+                debugLeft.textContent = ''; debugRight.textContent = ''; abyssScreen.classList.remove('curtains-spread'); creatureWrapper.classList.remove('creature-emerge', 'creature-lunge'); abyssScreen.style.display = 'flex'; playCreatureDrone();
+                const hc = '0123456789ABCDEF', tags = ['ERR_MEM','KERNEL_PANIC','VOID_PTR','ENTITY_SYNC','SEGFAULT','0xDEAD'];
+                const mk = () => { let h = '0x'; for (let i = 0; i < 8; i++) h += hc[Math.floor(Math.random() * 16)]; return h + ' :: ' + tags[Math.floor(Math.random() * tags.length)] + ' [' + Math.floor(Math.random() * 9999) + '] -> CORRUPT\\n'; };
+                let l = '', r = ''; for (let i = 0; i < 55; i++) { l += mk(); r += mk(); }
+                debugLeft.textContent = l; debugRight.textContent = r;
+                safeSetInterval(() => { debugLeft.textContent += mk(); debugRight.textContent += mk(); debugLeft.scrollTop = debugLeft.scrollHeight; debugRight.scrollTop = debugRight.scrollHeight; }, 65);
+                safeSetTimeout(() => { abyssScreen.classList.add('curtains-spread'); creatureWrapper.classList.add('creature-emerge'); }, 420);
+                safeSetTimeout(() => { creatureWrapper.classList.add('creature-lunge'); }, 3100);
+                safeSetTimeout(startForceShutdownPhase, 4400);
+            }
+            function startForceShutdownPhase() {
+                shutdownBarFill.style.width = '0%'; shutdownPercent.textContent = '0'; shutdownStatusText.textContent = 'PID 0xDEAD (UNKNOWN_ENTITY) 프로세스를 강제로 종료하고 있습니다...'; forceShutdownOverlay.style.display = 'flex'; playPowerDownSweep();
+                let pct = 0;
+                const bt = safeSetInterval(() => {
+                    pct += Math.floor(Math.random() * 16) + 12;
+                    if (pct >= 100) { pct = 100; clearInterval(bt); shutdownStatusText.textContent = '위협 프로세스가 종료되었습니다. 시스템을 다시 시작합니다...'; }
+                    shutdownBarFill.style.width = pct + '%'; shutdownPercent.textContent = String(pct);
+                }, 150);
+                safeSetTimeout(() => { stopAllHorrorSounds(); forceShutdownOverlay.style.display = 'none'; abyssScreen.style.display = 'none'; rebootText.textContent = '다시 시작하는 중...'; rebootScreen.style.display = 'flex'; playRebootBeep(); safeSetTimeout(finishToMain, 2300); }, 1950);
+            }
+            function finishToMain() {
+                if (!isRunning) return;
+                isBsodActive = false; stopAllErrorSounds(); stopAllHorrorSounds(); exitFullscreenSafe(); isRunning = false;
+                window.parent.postMessage('easter-egg-done', '*');
+            }
+            triggerBtn.addEventListener('click', startCrashSequence);
+            window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isRunning) finishToMain(); });
+            document.body.addEventListener('click', () => {
+                if (!isRunning) return;
+                const now = Date.now(); tapTimes.push(now); tapTimes = tapTimes.filter((t) => now - t < 650);
+                if (tapTimes.length >= 3) { tapTimes = []; finishToMain(); }
+            });
+        })();
+    <\/script>
+</body>
+</html>`;
+        easterEggFrame.srcdoc = eggHtml;
+        easterEggFrame.classList.remove('hidden');
+      }
+
+      function showScreen(targetKey) {
+        Object.keys(screens).forEach((key) => {
+          screens[key].classList.toggle('active', key === targetKey);
+        });
+      }
+
+      // PC / Mobile preview toggle
+      viewToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isMobile = document.body.classList.toggle('mobile-mode');
+        viewToggleBtn.textContent = isMobile ? 'PC 화면' : '모바일 화면';
+      });
+
+      // Audio upload handler (discreet button in top-right)
+      audioUploadBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        audioFileInput.click();
+      });
+
+      audioFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (uploadedAudioUrl) URL.revokeObjectURL(uploadedAudioUrl);
+        uploadedAudioUrl = URL.createObjectURL(file);
+        uploadedAudioEl = new Audio(uploadedAudioUrl);
+        uploadedAudioEl.loop = true;
+        uploadedAudioEl.volume = 0.85;
+        showToast(`연결됨: ${file.name}`);
+      });
+
+      // Gentle synthesized piano/chime ambient melody using Web Audio API (fallback)
+      function startSynthMelody() {
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          if (synthLoopTimer) return; // Already playing
+
+          // Warm nostalgic progression in C major / A minor (frequencies in Hz)
+          const notes = [
+            261.63, 329.63, 392.00, 523.25, // Cmaj7 arpeggio
+            220.00, 261.63, 329.63, 440.00, // Am7
+            174.61, 220.00, 261.63, 349.23, // Fmaj7
+            196.00, 246.94, 293.66, 392.00  // G
+          ];
+          let step = 0;
+
+          const playNote = () => {
+            const freq = notes[step % notes.length];
+            step++;
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.exponentialRampToValueAtTime(0.18, now + 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 2.3);
+          };
+
+          playNote();
+          synthLoopTimer = setInterval(playNote, 720);
+        } catch (err) {
+          // Audio playback blocked or unavailable
+        }
+      }
+
+      function playMemoryMusic() {
+        if (uploadedAudioEl) {
+          uploadedAudioEl.play().catch(() => {
+            startSynthMelody();
+          });
+        } else {
+          startSynthMelody();
+        }
+      }
+
+      // 1. Main Screen -> Click anywhere -> Screen 2 (NO BGM)
+      screens.main.addEventListener('click', () => {
+        showScreen('verify');
+      });
+
+      // 2. Verification Screen -> Yes / No (NO BGM)
+      btnYes.addEventListener('click', () => {
+        showScreen('code');
+        setTimeout(() => {
+          codeInput.focus();
+        }, 450);
+      });
+
+      btnNo.addEventListener('click', () => {
+        showScreen('who');
+        // Restart 5s bar animation
+        whoBar.classList.remove('countdown-bar');
+        void whoBar.offsetWidth;
+        whoBar.classList.add('countdown-bar');
+
+        if (whoTimer) clearTimeout(whoTimer);
+        whoTimer = setTimeout(() => {
+          showScreen('main');
+        }, 5000);
+      });
+
+      // 4. Center "모두의 추억." click -> Play music + dedicated screen with bottom-to-top greeting -> Unlock 6 squares
+      centerMemoryBtn.addEventListener('click', () => {
+        playMemoryMusic();
+
+        if (isGreetingPlaying) return;
+        isGreetingPlaying = true;
+        if (centerHint) centerHint.style.opacity = '0';
+
+        // Transition immediately to dedicated full-screen greeting view
+        showScreen('greeting');
+
+        // Trigger slide animation from bottom to top off-screen
+        greetingRunner.classList.remove('running', 'paused');
+        void greetingRunner.offsetWidth;
+        greetingRunner.classList.add('running');
+      });
+
+      // Toggle pause/resume on click during the greeting scroll
+      screens.greeting.addEventListener('click', (e) => {
+        if (!isGreetingPlaying || skipStep > 0) return;
+        if (e.target.closest('#greeting-skip-btn')) return;
+        greetingRunner.classList.toggle('paused');
+      });
+
+      // Skip button logic
+      function openSkipModal(text, showButtons) {
+        skipModalText.textContent = text;
+        skipModalButtons.style.display = showButtons ? 'flex' : 'none';
+        skipModal.classList.remove('opacity-0', 'pointer-events-none');
+      }
+
+      function closeSkipModal() {
+        skipModal.classList.add('opacity-0', 'pointer-events-none');
+        skipStep = 0;
+      }
+
+      greetingSkipBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!isGreetingPlaying) return;
+        greetingRunner.classList.add('paused');
+        skipStep = 1;
+        openSkipModal('진짜로 스킵하시나요? 진행도는 저장돼지 않습니다.', true);
+      });
+
+      skipNoBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeSkipModal();
+        if (isGreetingPlaying) {
+          greetingRunner.classList.remove('paused');
+        }
+      });
+
+      skipYesBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (skipStep === 1) {
+          skipStep = 2;
+          openSkipModal('아니 제가 아무리 지루하게 썼어도 이건 아니죠;;', true);
+        } else if (skipStep === 2) {
+          skipStep = 3;
+          openSkipModal('뭐 어쩔수 없죠.', false);
+          setTimeout(() => {
+            closeSkipModal();
+            greetingRunner.classList.remove('running', 'paused');
+            isGreetingPlaying = false;
+            showScreen('hub');
+
+            if (!isUnlocked) {
+              isUnlocked = true;
+              unlockAllMemories();
+            }
+          }, 1400);
+        }
+      });
+
+      greetingRunner.addEventListener('animationend', () => {
+        greetingRunner.classList.remove('running', 'paused');
+        isGreetingPlaying = false;
+
+        // Return to the main memories grid screen
+        showScreen('hub');
+
+        if (!isUnlocked) {
+          isUnlocked = true;
+          unlockAllMemories();
+        }
+      });
+
+      function unlockAllMemories() {
+        memorySlots.forEach((slot, idx) => {
+          const box = slot.querySelector('.memory-box');
+          const label = slot.querySelector('.memory-label');
+
+          // Slow, lingering staggered reveal
+          setTimeout(() => {
+            box.classList.add('unlocked');
+            slot.disabled = false;
+            label.style.opacity = '0';
+            setTimeout(() => {
+              label.textContent = MEMORIES[idx].label;
+              label.classList.remove('text-[#9aa0ad]');
+              label.classList.add('text-[#e6c89c]');
+              label.style.opacity = '1';
+            }, 500);
+          }, idx * 750);
+        });
+      }
+
+      // Open memory letter modal on click
+      memorySlots.forEach((slot) => {
+        slot.addEventListener('click', () => {
+          if (!isUnlocked) return;
+          const idx = Number(slot.getAttribute('data-index'));
+          const item = MEMORIES[idx];
+          modalTitle.textContent = item.label;
+          modalViewBody.textContent = item.letter;
+          letterModal.classList.remove('opacity-0', 'pointer-events-none');
+        });
+      });
+
+      function closeModal() {
+        letterModal.classList.add('opacity-0', 'pointer-events-none');
+      }
+
+      modalCloseBtn.addEventListener('click', closeModal);
+      modalCloseFooterBtn.addEventListener('click', closeModal);
+      letterModal.addEventListener('click', (e) => {
+        if (e.target === letterModal) closeModal();
+      });
+    })();
+  </script>
+</body>
+</html>
